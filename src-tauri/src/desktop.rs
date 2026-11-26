@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    App, AppHandle, Emitter, Manager, PhysicalPosition, Rect, RunEvent, State, WindowEvent,
+    App, AppHandle, Emitter, Manager, PhysicalPosition, Rect, RunEvent, State, WindowEvent, Wry,
 };
 use tauri_plugin_shell::ShellExt;
 
@@ -86,12 +86,49 @@ pub fn handle_run_event(app: &AppHandle, event: RunEvent) {
     }
 }
 
+/// 托盘菜单项句柄：切换主题时按主题语汇改写文字
+pub struct TrayMenuItems {
+    show: MenuItem<Wry>,
+    hyperfocus: MenuItem<Wry>,
+    review: MenuItem<Wry>,
+    quit: MenuItem<Wry>,
+}
+
+#[derive(serde::Deserialize)]
+pub struct TrayLabels {
+    show: String,
+    hyperfocus: String,
+    review: String,
+    quit: String,
+    tooltip: String,
+}
+
+#[tauri::command]
+pub fn set_tray_labels(app: AppHandle, labels: TrayLabels) -> Result<(), String> {
+    if let Some(items) = app.try_state::<TrayMenuItems>() {
+        items.show.set_text(&labels.show).map_err(|e| e.to_string())?;
+        items.hyperfocus.set_text(&labels.hyperfocus).map_err(|e| e.to_string())?;
+        items.review.set_text(&labels.review).map_err(|e| e.to_string())?;
+        items.quit.set_text(&labels.quit).map_err(|e| e.to_string())?;
+    }
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        tray.set_tooltip(Some(&labels.tooltip)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 pub fn setup_tray(app: &mut App) -> tauri::Result<()> {
     let show = MenuItem::with_id(app, "show", "打开流沙工作台", true, None::<&str>)?;
     let hyperfocus = MenuItem::with_id(app, "hyperfocus", "进入深潜专注", true, None::<&str>)?;
     let review = MenuItem::with_id(app, "review", "查看今日沉淀卡", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "退出 Sandglass", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&show, &hyperfocus, &review, &quit])?;
+    app.manage(TrayMenuItems {
+        show: show.clone(),
+        hyperfocus: hyperfocus.clone(),
+        review: review.clone(),
+        quit: quit.clone(),
+    });
 
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)

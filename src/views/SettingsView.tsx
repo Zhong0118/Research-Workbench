@@ -8,7 +8,7 @@ import { desktopBridge } from '../platform/desktop';
 import { useSandglassStore } from '../store/useSandglassStore';
 import { buildIcsExport } from '../utils/artifactExport';
 import { todayIso } from '../utils/date';
-import { MotifIcon } from '../components/AmbientEmblem';
+import { MotifIcon } from '../components/MotifIcon';
 
 export function SettingsView() {
   const {
@@ -75,7 +75,7 @@ export function SettingsView() {
     >
       {/* ==================== ELASTIC MACOS STATUS BAR BUILDER ==================== */}
       <section
-        className="rounded-[8px] p-5 xl:col-span-2"
+        className="rounded-[var(--radius-lg)] p-5 xl:col-span-2"
         style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
       >
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
@@ -89,7 +89,7 @@ export function SettingsView() {
             </p>
           </div>
           <div
-            className="num inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold"
+            className="num inline-flex items-center gap-2 rounded-[var(--radius-lg)] px-3.5 py-2 text-xs font-semibold"
             style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
           >
             <MotifIcon motif={settings.motif} size={14} />
@@ -135,7 +135,7 @@ export function SettingsView() {
                 return (
                   <label
                     key={item.key}
-                    className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-medium"
+                    className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-xl)] px-3 py-2.5 text-xs font-medium"
                     style={{ background: 'var(--bg-window)' }}
                   >
                     <input
@@ -155,7 +155,7 @@ export function SettingsView() {
               <label className="mb-1.5 block text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
                 显示密度（适配刘海屏）
               </label>
-              <div className="grid grid-cols-3 gap-1 rounded-xl p-1 text-xs" style={{ background: 'var(--bg-window)' }}>
+              <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-xl)] p-1 text-xs" style={{ background: 'var(--bg-window)' }}>
                 {(
                   [
                     { key: 'standard', label: '标准' },
@@ -167,7 +167,7 @@ export function SettingsView() {
                     key={opt.key}
                     type="button"
                     onClick={() => void updateStatusBar({ density: opt.key })}
-                    className="rounded-lg py-1.5 font-semibold transition-colors"
+                    className="rounded-[var(--radius-lg)] py-1.5 font-semibold transition-colors"
                     style={{
                       background: settings.statusBar.density === opt.key ? 'var(--bg-surface)' : 'transparent',
                       color: settings.statusBar.density === opt.key ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -187,7 +187,7 @@ export function SettingsView() {
               <select
                 value={settings.statusBar.pinnedDdlProjectId ?? ''}
                 onChange={(e) => void updateStatusBar({ pinnedDdlProjectId: e.target.value || null })}
-                className="w-full rounded-xl px-3 py-2 text-xs font-semibold outline-none"
+                className="w-full rounded-[var(--radius-xl)] px-3 py-2 text-xs font-semibold outline-none"
                 style={{ background: 'var(--bg-window)' }}
               >
                 <option value="">自动追踪最近截止项目</option>
@@ -206,7 +206,7 @@ export function SettingsView() {
 
       {/* ==================== THEME & SUB-SKINS ==================== */}
       <section
-        className="rounded-[8px] p-5"
+        className="rounded-[var(--radius-lg)] p-5"
         style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
       >
         <h2 className="mb-3 flex items-center gap-2 text-base font-bold">
@@ -222,7 +222,7 @@ export function SettingsView() {
                 key={m.key}
                 whileTap={{ scale: 0.96 }}
                 onClick={() => void updateSettings({ motif: m.key })}
-                className="flex flex-col items-start gap-1.5 rounded-xl p-3 text-left transition-colors"
+                className="flex flex-col items-start gap-1.5 rounded-[var(--radius-xl)] p-3 text-left transition-colors"
                 style={{
                   background: active ? 'var(--accent-soft)' : 'var(--bg-window)',
                   outline: active ? '2px solid var(--accent)' : 'none',
@@ -250,7 +250,7 @@ export function SettingsView() {
             <label className="mb-1.5 block font-semibold" style={{ color: 'var(--ink-secondary)' }}>
               外观模式
             </label>
-            <div className="grid grid-cols-3 gap-1 rounded-xl p-1" style={{ background: 'var(--bg-window)' }}>
+            <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-xl)] p-1" style={{ background: 'var(--bg-window)' }}>
               {(
                 [
                   { key: 'light', label: '浅色' },
@@ -261,7 +261,7 @@ export function SettingsView() {
                 <button
                   key={opt.key}
                   onClick={() => void updateSettings({ themeMode: opt.key })}
-                  className="rounded-lg py-1.5 font-semibold transition-colors"
+                  className="rounded-[var(--radius-lg)] py-1.5 font-semibold transition-colors"
                   style={{
                     background: settings.themeMode === opt.key ? 'var(--bg-surface)' : 'transparent',
                     color: settings.themeMode === opt.key ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -278,7 +278,7 @@ export function SettingsView() {
             <label className="mb-1.5 block font-semibold" style={{ color: 'var(--ink-secondary)' }}>
               界面动效
             </label>
-            <div className="grid grid-cols-3 gap-1 rounded-xl p-1" style={{ background: 'var(--bg-window)' }}>
+            <div className="grid grid-cols-3 gap-1 rounded-[var(--radius-xl)] p-1" style={{ background: 'var(--bg-window)' }}>
               {(
                 [
                   { key: 'full', label: '完整' },
@@ -289,7 +289,7 @@ export function SettingsView() {
                 <button
                   key={opt.key}
                   onClick={() => void updateSettings({ motion: opt.key })}
-                  className="rounded-lg py-1.5 font-semibold transition-colors"
+                  className="rounded-[var(--radius-lg)] py-1.5 font-semibold transition-colors"
                   style={{
                     background: settings.motion === opt.key ? 'var(--bg-surface)' : 'transparent',
                     color: settings.motion === opt.key ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -306,7 +306,7 @@ export function SettingsView() {
             <label className="mb-1.5 block font-semibold" style={{ color: 'var(--ink-secondary)' }}>
               默认环境白噪音
             </label>
-            <div className="grid grid-cols-4 gap-1 rounded-xl p-1" style={{ background: 'var(--bg-window)' }}>
+            <div className="grid grid-cols-4 gap-1 rounded-[var(--radius-xl)] p-1" style={{ background: 'var(--bg-window)' }}>
               {(
                 [
                   { key: 'off', label: '静音' },
@@ -319,7 +319,7 @@ export function SettingsView() {
                   key={opt.key}
                   type="button"
                   onClick={() => void setSoundMode(opt.key)}
-                  className="rounded-lg py-1.5 font-semibold transition-colors"
+                  className="rounded-[var(--radius-lg)] py-1.5 font-semibold transition-colors"
                   style={{
                     background: settings.soundMode === opt.key ? 'var(--bg-surface)' : 'transparent',
                     color: settings.soundMode === opt.key ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -337,13 +337,13 @@ export function SettingsView() {
               每日专注目标
             </label>
             <div
-              className="flex items-center justify-between rounded-xl px-3 py-1.5"
+              className="flex items-center justify-between rounded-[var(--radius-xl)] px-3 py-1.5"
               style={{ background: 'var(--bg-window)' }}
             >
               <button
                 type="button"
                 onClick={() => void updateSettings({ dailyGoalHours: Math.max(1, settings.dailyGoalHours - 1) })}
-                className="flex h-6 w-6 items-center justify-center rounded-md font-bold hover:bg-[var(--bg-surface)]"
+                className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-md)] font-bold hover:bg-[var(--bg-surface)]"
               >
                 −
               </button>
@@ -351,7 +351,7 @@ export function SettingsView() {
               <button
                 type="button"
                 onClick={() => void updateSettings({ dailyGoalHours: Math.min(14, settings.dailyGoalHours + 1) })}
-                className="flex h-6 w-6 items-center justify-center rounded-md font-bold hover:bg-[var(--bg-surface)]"
+                className="flex h-6 w-6 items-center justify-center rounded-[var(--radius-md)] font-bold hover:bg-[var(--bg-surface)]"
               >
                 +
               </button>
@@ -362,14 +362,14 @@ export function SettingsView() {
 
       {/* ==================== DESKTOP BEHAVIOR & DATA BACKUP ==================== */}
       <section
-        className="flex flex-col justify-between rounded-[8px] p-5"
+        className="flex flex-col justify-between rounded-[var(--radius-lg)] p-5"
         style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
       >
         <div>
           <h2 className="mb-3 text-base font-bold">桌面驻留与本地数据</h2>
           <div className="mb-4 flex flex-col gap-2 text-xs">
             <label
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium"
+              className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-xl)] px-3 py-2.5 font-medium"
               style={{ background: 'var(--bg-window)' }}
             >
               <input
@@ -383,7 +383,7 @@ export function SettingsView() {
               <span>关闭主窗口时驻留 macOS 状态栏后台运行</span>
             </label>
             <label
-              className="flex cursor-pointer items-center gap-2.5 rounded-xl px-3 py-2.5 font-medium"
+              className="flex cursor-pointer items-center gap-2.5 rounded-[var(--radius-xl)] px-3 py-2.5 font-medium"
               style={{ background: 'var(--bg-window)' }}
             >
               <input
@@ -401,7 +401,7 @@ export function SettingsView() {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => void handleExportJson()}
-              className="flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+              className="flex h-9 items-center gap-1.5 rounded-[var(--radius-xl)] px-3.5 text-xs font-semibold"
               style={{ background: 'var(--bg-window)' }}
             >
               <Download size={14} />
@@ -409,7 +409,7 @@ export function SettingsView() {
             </button>
             <button
               onClick={() => void handleExportIcs()}
-              className="flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+              className="flex h-9 items-center gap-1.5 rounded-[var(--radius-xl)] px-3.5 text-xs font-semibold"
               style={{ background: 'var(--bg-window)' }}
             >
               <Download size={14} />
@@ -417,7 +417,7 @@ export function SettingsView() {
             </button>
             <button
               onClick={() => fileRef.current?.click()}
-              className="flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+              className="flex h-9 items-center gap-1.5 rounded-[var(--radius-xl)] px-3.5 text-xs font-semibold"
               style={{ background: 'var(--bg-window)' }}
             >
               <Upload size={14} />
@@ -426,7 +426,7 @@ export function SettingsView() {
             {desktopBridge.isDesktop() && (
               <button
                 onClick={() => void desktopBridge.openDataDirectory()}
-                className="flex h-9 items-center gap-1.5 rounded-xl px-3.5 text-xs font-semibold"
+                className="flex h-9 items-center gap-1.5 rounded-[var(--radius-xl)] px-3.5 text-xs font-semibold"
                 style={{ background: 'var(--bg-window)' }}
               >
                 <FolderOpen size={14} />
@@ -450,7 +450,7 @@ export function SettingsView() {
         <div className="mt-5 flex flex-wrap items-center justify-between gap-2 pt-4" style={{ borderTop: '1px solid var(--hairline)' }}>
           <button
             onClick={() => void resetDemoData()}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            className="flex items-center gap-1.5 rounded-[var(--radius-lg)] px-3 py-1.5 text-xs font-semibold"
             style={{ color: 'var(--ink-secondary)' }}
           >
             <RotateCcw size={13} />
@@ -458,7 +458,7 @@ export function SettingsView() {
           </button>
           <button
             onClick={() => void clearAllData()}
-            className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold"
+            className="flex items-center gap-1.5 rounded-[var(--radius-lg)] px-3 py-1.5 text-xs font-semibold"
             style={{ color: 'var(--danger)' }}
           >
             <Trash2 size={13} />

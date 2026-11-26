@@ -58,6 +58,8 @@ interface SandglassStore {
   hyperfocusOpen: boolean;
   cmdkOpen: boolean;
   selectedProjectId: string | null;
+  /** 从首页 / 时间轴跳转到项目工作台时要带过去的阶段筛选 */
+  pendingMilestoneFilter: string | null;
   taskDialog: {
     open: boolean;
     taskId: string | null;
@@ -86,6 +88,9 @@ interface SandglassStore {
   setHyperfocusOpen: (open: boolean) => void;
   setCmdkOpen: (open: boolean) => void;
   setSelectedProjectId: (id: string | null) => void;
+  openProject: (projectId: string, milestoneId?: string | null) => void;
+  consumeMilestoneFilter: () => void;
+  setHomeMode: (mode: 'calm' | 'detail') => void;
   openTaskDialog: (opts?: {
     taskId?: string | null;
     defaultProjectId?: string | null;
@@ -327,6 +332,7 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
   hyperfocusOpen: false,
   cmdkOpen: false,
   selectedProjectId: null,
+  pendingMilestoneFilter: null,
   taskDialog: {
     open: false,
     taskId: null,
@@ -431,6 +437,14 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
   setHyperfocusOpen: (open) => set({ hyperfocusOpen: open }),
   setCmdkOpen: (open) => set({ cmdkOpen: open }),
   setSelectedProjectId: (id) => set({ selectedProjectId: id }),
+  openProject: (projectId, milestoneId = null) =>
+    set({ selectedProjectId: projectId, pendingMilestoneFilter: milestoneId, view: 'projects' }),
+  consumeMilestoneFilter: () => set({ pendingMilestoneFilter: null }),
+  setHomeMode: (mode) => {
+    if (get().settings.homeMode === mode) return;
+    set((s) => ({ settings: { ...s.settings, homeMode: mode } }));
+    void get().persist();
+  },
   openTaskDialog: (opts) =>
     set({
       taskDialog: {
@@ -708,7 +722,7 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
       description: input.description?.trim() ?? '',
       stakeholder: input.stakeholder?.trim() ?? '',
       tag: input.tag?.trim() || '通用',
-      color: input.color ?? '#2563EB',
+      color: input.color ?? 'var(--proj-1)',
       status: input.status ?? 'active',
       startDate,
       deadline: input.deadline ?? null,

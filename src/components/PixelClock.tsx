@@ -20,6 +20,8 @@ interface PixelClockProps {
   colonColor?: string;
   inactiveColor?: string;
   running?: boolean;
+  /** 点的圆角比例：0 方点（流沙），0.5 圆点（潮汐 / 星轨） */
+  round?: number;
 }
 
 /**
@@ -34,6 +36,7 @@ export function PixelClock({
   colonColor = 'var(--accent)',
   inactiveColor = 'var(--dot-inactive)',
   running = false,
+  round = 0.16,
 }: PixelClockProps) {
   const chars = value.split('');
   const step = dotSize + gap;
@@ -73,8 +76,8 @@ export function PixelClock({
                 y={rIdx * step}
                 width={dotSize}
                 height={dotSize}
-                rx={dotSize * 0.16}
-                fill={on ? (isColon ? colonColor : activeColor) : inactiveColor}
+                rx={dotSize * round}
+                style={{ fill: on ? (isColon ? colonColor : activeColor) : inactiveColor }}
                 opacity={isColon && running ? 0.95 : 1}
               />
             );

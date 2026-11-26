@@ -27,6 +27,7 @@ pub fn run() {
             desktop::hide_popover_cmd,
             desktop::open_data_directory,
             desktop::open_local_path_cmd,
+            desktop::set_tray_labels,
             timer::timer_get,
             timer::timer_start,
             timer::timer_toggle,

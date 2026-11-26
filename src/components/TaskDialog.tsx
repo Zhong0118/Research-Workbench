@@ -231,7 +231,7 @@ export function TaskDialog() {
             </span>
             {editingTask && editingTask.deferCount >= 3 && (
               <span
-                className="font-mono-num rounded-[4px] px-2 py-0.5 text-[11px] font-semibold"
+                className="font-mono-num rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-semibold"
                 style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}
               >
                 顺延 {editingTask.deferCount} 次
@@ -242,7 +242,7 @@ export function TaskDialog() {
             type="button"
             onClick={closeTaskDialog}
             aria-label="关闭弹窗"
-            className="flex h-7 w-7 items-center justify-center rounded-[5px] transition-colors hover:bg-[var(--bg-hover)]"
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] transition-colors hover:bg-[var(--bg-hover)]"
             style={{ color: 'var(--ink-muted)' }}
           >
             <X size={16} />
@@ -276,14 +276,14 @@ export function TaskDialog() {
               <button
                 type="button"
                 onClick={() => setActivePopover(activePopover === 'project' ? null : 'project')}
-                className="flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+                className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
                 style={{
                   background: selectedProject ? 'var(--accent-soft)' : 'var(--bg-window)',
                   color: selectedProject ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                 }}
               >
                 {selectedProject ? (
-                  <span className="h-2 w-2 rounded-[2px]" style={{ background: selectedProject.color }} />
+                  <span className="h-2 w-2 rounded-[var(--radius-dot)]" style={{ background: selectedProject.color }} />
                 ) : (
                   <Folder size={13} />
                 )}
@@ -294,7 +294,7 @@ export function TaskDialog() {
 
               {activePopover === 'project' && (
                 <div
-                  className="absolute left-0 top-9 z-30 w-64 rounded-[8px] p-1.5"
+                  className="absolute left-0 top-9 z-30 w-64 rounded-[var(--radius-lg)] p-1.5"
                   style={{
                     background: 'var(--bg-surface)',
                     border: '1px solid var(--hairline-strong)',
@@ -309,7 +309,7 @@ export function TaskDialog() {
                       setDeliverableId(null);
                       setActivePopover(null);
                     }}
-                    className="flex w-full items-center gap-2 rounded-[5px] px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
+                    className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
                     style={{ color: 'var(--ink-secondary)' }}
                   >
                     不归属项目
@@ -324,10 +324,10 @@ export function TaskDialog() {
                         setDeliverableId(null);
                         setActivePopover(null);
                       }}
-                      className="flex w-full items-center gap-2 rounded-[5px] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
+                      className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
                       style={{ color: 'var(--ink-primary)' }}
                     >
-                      <span className="h-2 w-2 shrink-0 rounded-[2px]" style={{ background: p.color }} />
+                      <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: p.color }} />
                       <span className="truncate">{p.title}</span>
                     </button>
                   ))}
@@ -341,7 +341,7 @@ export function TaskDialog() {
                 <button
                   type="button"
                   onClick={() => setActivePopover(activePopover === 'milestone' ? null : 'milestone')}
-                  className="flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+                  className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
                   style={{
                     background: selectedMilestone ? 'var(--accent-soft)' : 'var(--bg-window)',
                     color: selectedMilestone ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -355,7 +355,7 @@ export function TaskDialog() {
 
                 {activePopover === 'milestone' && (
                   <div
-                    className="absolute left-0 top-9 z-30 w-64 rounded-[8px] p-1.5"
+                    className="absolute left-0 top-9 z-30 w-64 rounded-[var(--radius-lg)] p-1.5"
                     style={{
                       background: 'var(--bg-surface)',
                       border: '1px solid var(--hairline-strong)',
@@ -368,7 +368,7 @@ export function TaskDialog() {
                         setMilestoneId(null);
                         setActivePopover(null);
                       }}
-                      className="flex w-full items-center rounded-[5px] px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
+                      className="flex w-full items-center rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
                       style={{ color: 'var(--ink-secondary)' }}
                     >
                       不限定阶段
@@ -381,7 +381,7 @@ export function TaskDialog() {
                           setMilestoneId(ms.id);
                           setActivePopover(null);
                         }}
-                        className="flex w-full items-center justify-between gap-2 rounded-[5px] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
+                        className="flex w-full items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
                       >
                         <span className="truncate">{ms.title}</span>
                         <span className="font-mono-num shrink-0 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
@@ -400,7 +400,7 @@ export function TaskDialog() {
                 <button
                   type="button"
                   onClick={() => setActivePopover(activePopover === 'deliverable' ? null : 'deliverable')}
-                  className="flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
+                  className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
                   style={{
                     background: selectedDeliverable ? 'var(--accent-soft)' : 'var(--bg-window)',
                     color: selectedDeliverable ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -414,7 +414,7 @@ export function TaskDialog() {
 
                 {activePopover === 'deliverable' && (
                   <div
-                    className="absolute left-0 top-9 z-30 w-64 rounded-[8px] p-1.5"
+                    className="absolute left-0 top-9 z-30 w-64 rounded-[var(--radius-lg)] p-1.5"
                     style={{
                       background: 'var(--bg-surface)',
                       border: '1px solid var(--hairline-strong)',
@@ -427,7 +427,7 @@ export function TaskDialog() {
                         setDeliverableId(null);
                         setActivePopover(null);
                       }}
-                      className="flex w-full items-center rounded-[5px] px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
+                      className="flex w-full items-center rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-xs hover:bg-[var(--bg-hover)]"
                       style={{ color: 'var(--ink-secondary)' }}
                     >
                       不关联交付物
@@ -440,7 +440,7 @@ export function TaskDialog() {
                           setDeliverableId(del.id);
                           setActivePopover(null);
                         }}
-                        className="flex w-full items-center gap-2 rounded-[5px] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
+                        className="flex w-full items-center gap-2 rounded-[var(--radius-sm)] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
                       >
                         <span className="truncate">{del.title}</span>
                       </button>
@@ -454,7 +454,7 @@ export function TaskDialog() {
             <button
               type="button"
               onClick={() => setIsFocus((v) => !v)}
-              className="flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium transition-colors"
+              className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors"
               style={{
                 background: isFocus ? 'var(--accent-soft)' : 'var(--bg-window)',
                 color: isFocus ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -468,7 +468,7 @@ export function TaskDialog() {
             <button
               type="button"
               onClick={() => setActivePopover(activePopover === 'schedule' ? null : 'schedule')}
-              className="font-mono-num flex h-8 items-center gap-1.5 rounded-[5px] px-2.5 text-xs font-medium transition-colors"
+              className="font-mono-num flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors"
               style={{
                 background: scheduledDate ? 'var(--accent-soft)' : 'var(--bg-window)',
                 color: scheduledDate ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -486,7 +486,7 @@ export function TaskDialog() {
           {/* Inline Schedule Panel */}
           {activePopover === 'schedule' && (
             <div
-              className="mt-3 grid grid-cols-1 gap-2.5 rounded-[6px] p-3 text-xs sm:grid-cols-3"
+              className="mt-3 grid grid-cols-1 gap-2.5 rounded-[var(--radius-md)] p-3 text-xs sm:grid-cols-3"
               style={{ background: 'var(--bg-window)', border: '1px solid var(--hairline)' }}
             >
               <div>
@@ -497,7 +497,7 @@ export function TaskDialog() {
                   type="date"
                   value={scheduledDate}
                   onChange={(e) => setScheduledDate(e.target.value)}
-                  className="font-mono-num w-full rounded-[5px] px-2 py-1 text-xs outline-none"
+                  className="font-mono-num w-full rounded-[var(--radius-sm)] px-2 py-1 text-xs outline-none"
                   style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
                 />
               </div>
@@ -512,7 +512,7 @@ export function TaskDialog() {
                     setScheduledStart(e.target.value);
                     if (!scheduledDate) setScheduledDate(today);
                   }}
-                  className="font-mono-num w-full rounded-[5px] px-2 py-1 text-xs outline-none"
+                  className="font-mono-num w-full rounded-[var(--radius-sm)] px-2 py-1 text-xs outline-none"
                   style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
                 />
               </div>
@@ -524,7 +524,7 @@ export function TaskDialog() {
                   type="time"
                   value={scheduledEnd}
                   onChange={(e) => setScheduledEnd(e.target.value)}
-                  className="font-mono-num w-full rounded-[5px] px-2 py-1 text-xs outline-none"
+                  className="font-mono-num w-full rounded-[var(--radius-sm)] px-2 py-1 text-xs outline-none"
                   style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
                 />
               </div>
@@ -548,7 +548,7 @@ export function TaskDialog() {
                     key={st}
                     type="button"
                     onClick={() => setBoardStatus(st)}
-                    className="rounded-[5px] px-2.5 py-1 font-medium transition-colors"
+                    className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
                       background: boardStatus === st ? 'var(--accent-soft)' : 'var(--bg-window)',
                       color: boardStatus === st ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -577,7 +577,7 @@ export function TaskDialog() {
                     key={opt.label}
                     type="button"
                     onClick={() => setDueDate(opt.val)}
-                    className="rounded-[5px] px-2 py-1 font-medium transition-colors"
+                    className="rounded-[var(--radius-sm)] px-2 py-1 font-medium transition-colors"
                     style={{
                       background: dueDate === opt.val ? 'var(--accent-soft)' : 'var(--bg-window)',
                       color: dueDate === opt.val ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -591,7 +591,7 @@ export function TaskDialog() {
                   value={dueDate}
                   onChange={(e) => setDueDate(e.target.value)}
                   aria-label="自定义截止日期"
-                  className="font-mono-num rounded-[5px] px-2 py-1 text-xs outline-none"
+                  className="font-mono-num rounded-[var(--radius-sm)] px-2 py-1 text-xs outline-none"
                   style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
                 />
               </div>
@@ -609,13 +609,13 @@ export function TaskDialog() {
                     key={p.key}
                     type="button"
                     onClick={() => setPriority(p.key)}
-                    className="flex items-center gap-1.5 rounded-[5px] px-2.5 py-1 font-medium transition-colors"
+                    className="flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
                       background: priority === p.key ? 'var(--accent-soft)' : 'var(--bg-window)',
                       color: priority === p.key ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
-                    <span className="h-1.5 w-1.5 rounded-[1px]" style={{ background: p.dot }} />
+                    <span className="h-1.5 w-1.5 rounded-[var(--radius-dot)]" style={{ background: p.dot }} />
                     {p.label}
                   </button>
                 ))}
@@ -633,7 +633,7 @@ export function TaskDialog() {
                     key={m}
                     type="button"
                     onClick={() => setEstimatedMinutes(m)}
-                    className="rounded-[5px] px-2.5 py-1 font-medium transition-colors"
+                    className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
                       background: estimatedMinutes === m ? 'var(--accent-soft)' : 'var(--bg-window)',
                       color: estimatedMinutes === m ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -656,7 +656,7 @@ export function TaskDialog() {
                     key={r.key}
                     type="button"
                     onClick={() => setRecurrence(r.key)}
-                    className="rounded-[5px] px-2.5 py-1 font-medium transition-colors"
+                    className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
                       background: recurrence === r.key ? 'var(--accent-soft)' : 'var(--bg-window)',
                       color: recurrence === r.key ? 'var(--accent-ink)' : 'var(--ink-secondary)',
@@ -684,7 +684,7 @@ export function TaskDialog() {
               {subtasks.map((st) => (
                 <div
                   key={st.id}
-                  className="group flex items-center gap-2 rounded-[5px] px-2 py-1.5 hover:bg-[var(--bg-hover)]"
+                  className="group flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1.5 hover:bg-[var(--bg-hover)]"
                 >
                   <button
                     type="button"
@@ -695,11 +695,11 @@ export function TaskDialog() {
                         ),
                       )
                     }
-                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border"
+                    className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border"
                     style={{
                       borderColor: st.done ? 'var(--accent)' : 'var(--hairline-strong)',
                       background: st.done ? 'var(--accent)' : 'transparent',
-                      color: '#FFFFFF',
+                      color: 'var(--on-accent)',
                     }}
                   >
                     {st.done && <Check size={10} strokeWidth={3} />}
@@ -733,13 +733,13 @@ export function TaskDialog() {
                     }
                   }}
                   placeholder="添加可执行子步骤，回车添加…"
-                  className="flex-1 rounded-[5px] px-3 py-1.5 text-xs outline-none"
+                  className="flex-1 rounded-[var(--radius-sm)] px-3 py-1.5 text-xs outline-none"
                   style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
                 />
                 <button
                   type="button"
                   onClick={handleAddSubtask}
-                  className="px-btn flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-xs font-medium"
+                  className="px-btn flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium"
                   style={{ background: 'var(--bg-surface)', color: 'var(--ink-secondary)' }}
                 >
                   <Plus size={12} />
@@ -765,7 +765,7 @@ export function TaskDialog() {
                     closeTaskDialog();
                   }
                 }}
-                className="flex items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--danger-soft)]"
+                className="flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--danger-soft)]"
                 style={{ color: 'var(--danger)' }}
               >
                 <Trash2 size={13} />
@@ -781,7 +781,7 @@ export function TaskDialog() {
             <button
               type="button"
               onClick={closeTaskDialog}
-              className="rounded-[5px] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+              className="rounded-[var(--radius-sm)] px-3.5 py-1.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
               style={{ color: 'var(--ink-secondary)' }}
             >
               取消
@@ -789,7 +789,7 @@ export function TaskDialog() {
             <button
               type="button"
               onClick={() => void handleSave()}
-              className="px-btn-primary rounded-[5px] px-4 py-1.5 text-xs font-semibold text-white"
+              className="px-btn-primary rounded-[var(--radius-sm)] px-4 py-1.5 text-xs font-semibold text-[var(--on-accent)]"
               style={{ background: 'var(--accent)' }}
             >
               {editingTask ? '保存修改' : '创建任务'}

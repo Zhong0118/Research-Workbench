@@ -1,840 +1,1183 @@
-import { useMemo, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, LayoutGroup, motion } from 'framer-motion';
 import {
+  AlertCircle,
+  ArrowDown,
   Check,
-  Play,
-  Pause,
-  Plus,
+  ChevronDown,
+  FolderOpen,
   Maximize2,
+  Moon,
+  Pause,
+  Play,
+  Plus,
+  Sparkles,
+  Sun,
   Volume2,
   VolumeX,
-  AlertCircle,
-  Sparkles,
-  FolderOpen,
-  ExternalLink,
-  ArrowUpRight,
-  ChevronDown,
-  ChevronRight,
-  PackageCheck,
-  Flag,
 } from 'lucide-react';
+import { MOTIFS } from '../domain/motifs';
 import {
   computeProjectDailyPulse,
   computeProjectHealth,
   computeTodayStats,
+  computeWeeklyTelemetry,
+  type ProjectHealthItem,
 } from '../domain/telemetry';
 import {
   DELIVERABLE_STATUS_LABEL,
+  type Deliverable,
   type DeliverableStatus,
   type FocusMode,
+  type Milestone,
+  type Project,
   type Task,
 } from '../domain/types';
 import { desktopBridge } from '../platform/desktop';
 import { useSandglassStore } from '../store/useSandglassStore';
-import {
-  daysFromToday,
-  formatHoursShort,
-  formatTimeHHMM,
-  formatTimerMMSS,
-  shiftIso,
-  todayIso,
-} from '../utils/date';
-import { AmbientEmblem } from '../components/AmbientEmblem';
+import { daysFromToday, formatHoursShort, formatTimeHHMM, formatTimerMMSS, shiftIso, todayIso } from '../utils/date';
+import { HeroScene } from '../components/hero/HeroScene';
+import { MotifIcon } from '../components/MotifIcon';
 import { PixelClock } from '../components/PixelClock';
 import { PixelMeter } from '../components/PixelMeter';
 import { useTimerClock } from '../hooks/useTimerClock';
-
-function isDarkActive(mode: 'system' | 'light' | 'dark'): boolean {
-  if (mode === 'dark') return true;
-  if (mode === 'light') return false;
-  return typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches;
-}
+import { useAppearance } from '../hooks/useAppearance';
+import { useHeroData } from '../hooks/useHeroData';
+import { CLOCK_ROUND, THEME_MOTION } from '../theme/motion';
 
 const DELIVERABLE_TONE: Record<DeliverableStatus, { bg: string; fg: string }> = {
-  not_started: { bg: 'var(--bg-window)', fg: 'var(--ink-muted)' },
+  not_started: { bg: 'var(--badge-bg)', fg: 'var(--ink-muted)' },
   in_progress: { bg: 'var(--accent-soft)', fg: 'var(--accent-ink)' },
   review: { bg: 'var(--warning-soft)', fg: 'var(--warning)' },
   delivered: { bg: 'var(--success-soft)', fg: 'var(--success)' },
   rework: { bg: 'var(--danger-soft)', fg: 'var(--danger)' },
 };
 
-export function TodayView() {
-  const {
-    tasks,
-    projects,
-    focusSessions,
-    settings,
-    sandBurstTick,
-    setView,
-    setHyperfocusOpen,
-    setSelectedProjectId,
-    openTaskDialog,
-    logQuickWin,
-    toggleTaskDone,
-    cycleDeliverableStatus,
-    startFocus,
-    toggleFocusRunning,
-    setTimerMode,
-    finishFocusSession,
-    logDistraction,
-    toggleSound,
-    showToast,
-  } = useSandglassStore();
+/** 临近交付的时间窗口（天） */
+const NEAR_DAYS = 14;
 
-  const [tagFilter, setTagFilter] = useState('全部');
-  const [collapsedTracks, setCollapsedTracks] = useState<Record<string, boolean>>({});
-  const [quickWinText, setQuickWinText] = useState('');
+function stripStagePrefix(title: string): string {
+  return title.replace(/^阶段[一二三四五六七八九十\d]+[：:]\s*/, '');
+}
 
-  const today = todayIso();
-  const dark = isDarkActive(settings.themeMode);
-  const pulseDates = useMemo(
-    () => Array.from({ length: 14 }, (_, i) => shiftIso(today, i - 13)),
-    [today],
-  );
+/* ================================================================
+ * 首页共享数据：意境态和推进态读取同一份，切换时数字不跳
+ * ================================================================ */
+function useHomeModel() {
+  const tasks = useSandglassStore((s) => s.tasks);
+  const projects = useSandglassStore((s) => s.projects);
+  const sessions = useSandglassStore((s) => s.focusSessions);
+  const settings = useSandglassStore((s) => s.settings);
+  const sandBurstTick = useSandglassStore((s) => s.sandBurstTick);
+
+  const clock = useTimerClock();
+  const { timer, active: timerActive, elapsedSeconds } = clock;
+  const appearance = useAppearance();
+  const hero = useHeroData(timerActive ? elapsedSeconds : 0);
 
   const todayStats = useMemo(
-    () => computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours),
-    [focusSessions, projects, settings.dailyGoalHours, tasks],
+    () => computeTodayStats(tasks, projects, sessions, settings.dailyGoalHours),
+    [projects, sessions, settings.dailyGoalHours, tasks],
   );
-  const projectHealth = useMemo(
-    () => computeProjectHealth(projects, tasks, focusSessions),
-    [focusSessions, projects, tasks],
-  );
+  const weekly = useMemo(() => computeWeeklyTelemetry(tasks, sessions), [sessions, tasks]);
+  const health = useMemo(() => computeProjectHealth(projects, tasks, sessions), [projects, sessions, tasks]);
 
-  const activeTracks = useMemo(
-    () =>
-      projectHealth.filter(
-        (h) => h.project.status !== 'done' && (tagFilter === '全部' || h.project.tag === tagFilter),
-      ),
-    [projectHealth, tagFilter],
-  );
-
-  const tags = useMemo(() => {
-    const set = new Set<string>(['全部']);
-    for (const p of projects) {
-      if (p.status !== 'done') set.add(p.tag);
-    }
-    return [...set];
-  }, [projects]);
-
-  const upcomingDeliverables = useMemo(() => {
-    const list: Array<{
-      projectId: string;
-      projectTitle: string;
-      stakeholder: string;
-      projectColor: string;
-      deliverable: (typeof projects)[number]['deliverables'][number];
-    }> = [];
-    for (const p of projects) {
-      if (p.status === 'done') continue;
-      for (const d of p.deliverables) {
-        if (d.status !== 'delivered') {
-          list.push({
-            projectId: p.id,
-            projectTitle: p.title,
-            stakeholder: p.stakeholder,
-            projectColor: p.color,
-            deliverable: d,
-          });
-        }
-      }
-    }
-    return list
-      .sort((a, b) => (a.deliverable.targetDate ?? '9999').localeCompare(b.deliverable.targetDate ?? '9999'))
-      .slice(0, 6);
-  }, [projects]);
-
-  const { timer, displaySeconds: displaySec, active: timerActive, progress: timerProgress } = useTimerClock();
-
-  const activeFocusTask: Task | null =
+  const focusTask: Task | null =
     (timer.taskId ? tasks.find((t) => t.id === timer.taskId) : null) ??
     tasks.find((t) => !t.done && t.isFocus) ??
     tasks.find((t) => !t.done) ??
     null;
-
-  const activeFocusProj = activeFocusTask?.projectId
-    ? projects.find((p) => p.id === activeFocusTask.projectId) ?? null
+  const focusProject: Project | null = focusTask?.projectId
+    ? projects.find((p) => p.id === focusTask.projectId) ?? null
     : null;
-  const activeFocusMs =
-    activeFocusProj && activeFocusTask?.milestoneId
-      ? activeFocusProj.milestones.find((m) => m.id === activeFocusTask.milestoneId) ?? null
+  const focusMilestone: Milestone | null =
+    focusProject && focusTask?.milestoneId
+      ? focusProject.milestones.find((m) => m.id === focusTask.milestoneId) ?? null
       : null;
 
-  const emblemProgress = timerActive
-    ? Math.min(0.95, Math.max(0.12, timer.mode === 'stopwatch' ? 0.25 + timerProgress : timerProgress))
-    : Math.max(0.15, todayStats.completionRate / 100);
+  const deliverables = useMemo(() => {
+    const today = todayIso();
+    const horizon = shiftIso(today, NEAR_DAYS);
+    const list: Array<{ project: Project; deliverable: Deliverable; near: boolean }> = [];
+    for (const p of projects) {
+      if (p.status === 'done') continue;
+      for (const d of p.deliverables) {
+        if (d.status === 'delivered') continue;
+        list.push({ project: p, deliverable: d, near: !!d.targetDate && d.targetDate <= horizon });
+      }
+    }
+    list.sort((a, b) => (a.deliverable.targetDate ?? '9999').localeCompare(b.deliverable.targetDate ?? '9999'));
+    return { list: list.slice(0, 5), nearCount: list.filter((x) => x.near).length, total: list.length };
+  }, [projects]);
 
-  const handleOpenLocalPath = async (path: string) => {
-    const res = await desktopBridge.openLocalPath(path);
-    showToast(res.message);
-  };
+  const liveFocusMinutes = todayStats.focusMinutes + (timerActive ? Math.floor(elapsedSeconds / 60) : 0);
 
-  // 只在空闲时切换模式，不会自动开始计时，也不会清掉进行中的一轮
-  const handleSwitchTimerMode = (mode: FocusMode) => {
-    void setTimerMode(mode);
+  return {
+    settings,
+    copy: MOTIFS[settings.motif],
+    motion: THEME_MOTION[settings.motif],
+    appearance,
+    sandBurstTick,
+    clock,
+    hero,
+    todayStats,
+    weekly,
+    health,
+    tasks,
+    focusTask,
+    focusProject,
+    focusMilestone,
+    deliverables,
+    liveFocusMinutes,
   };
+}
 
-  const handleQuickWin = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quickWinText.trim()) return;
-    await logQuickWin(quickWinText, activeFocusProj?.id ?? null, 20);
-    setQuickWinText('');
+type HomeModel = ReturnType<typeof useHomeModel>;
+
+/* ================================================================
+ * 主视觉、计时数字、主按钮：两种形态共享 layoutId
+ * ================================================================ */
+function HomeHero({ m, size }: { m: HomeModel; size: number | string }) {
+  const { settings, appearance, hero, clock, sandBurstTick, motion: tm, copy } = m;
+  return (
+    <motion.div layoutId="home-hero" transition={tm.layout} className="shrink-0" style={{ width: size, height: size }}>
+      <HeroScene
+        motif={settings.motif}
+        appearance={appearance}
+        progress={hero.progress}
+        running={clock.timer.running}
+        burstTick={sandBurstTick}
+        satellites={hero.satellites}
+        reducedMotion={settings.motion === 'reduce'}
+        persistKey="home"
+        className="h-full w-full"
+        label={`${copy.name}主视觉：今日投入 ${Math.round(hero.progress * 100)}%`}
+      />
+    </motion.div>
+  );
+}
+
+function HomeTimer({ m, dotSize }: { m: HomeModel; dotSize: number }) {
+  return (
+    <motion.div layoutId="home-timer" transition={m.motion.layout} className="shrink-0">
+      <PixelClock
+        value={formatTimerMMSS(m.clock.displaySeconds)}
+        dotSize={dotSize}
+        gap={dotSize * 0.32}
+        running={m.clock.timer.running}
+        round={CLOCK_ROUND[m.settings.motif]}
+      />
+    </motion.div>
+  );
+}
+
+function usePrimaryActions(m: HomeModel) {
+  const startFocus = useSandglassStore((s) => s.startFocus);
+  const toggleFocusRunning = useSandglassStore((s) => s.toggleFocusRunning);
+  const finishFocusSession = useSandglassStore((s) => s.finishFocusSession);
+  const toggleTaskDone = useSandglassStore((s) => s.toggleTaskDone);
+  const { timer, active } = m.clock;
+  return {
+    primaryLabel: timer.running ? '暂停' : active ? '继续' : '开始专注',
+    onPrimary: () => {
+      if (!active) void startFocus(m.focusTask?.id ?? null, timer.mode);
+      else void toggleFocusRunning();
+    },
+    onDone: () => {
+      if (!m.focusTask) return;
+      if (active && timer.taskId === m.focusTask.id) void finishFocusSession(true);
+      else void toggleTaskDone(m.focusTask.id);
+    },
   };
+}
+
+function PrimaryButton({ m, large }: { m: HomeModel; large?: boolean }) {
+  const { primaryLabel, onPrimary } = usePrimaryActions(m);
+  const running = m.clock.timer.running;
+  return (
+    <motion.button
+      layoutId="home-primary"
+      transition={m.motion.layout}
+      type="button"
+      onClick={onPrimary}
+      className={`px-btn-primary flex shrink-0 items-center gap-1.5 rounded-[var(--radius-btn)] font-semibold ${
+        large ? 'h-10 px-5 text-[13px]' : 'h-8 px-3.5 text-xs'
+      }`}
+      style={{ background: 'var(--accent)' }}
+    >
+      {running ? <Pause size={large ? 14 : 13} /> : <Play size={large ? 14 : 13} />}
+      {primaryLabel}
+    </motion.button>
+  );
+}
+
+function useOpenResume(project: Project | null) {
+  const showToast = useSandglassStore((s) => s.showToast);
+  const path = project?.localPaths[0] ?? null;
+  return {
+    path,
+    open: async () => {
+      if (!path) return;
+      const res = await desktopBridge.openLocalPath(path.path);
+      showToast(res.message);
+    },
+  };
+}
+
+/* ================================================================
+ * 意境态：一个主视觉 + 一个入口，其余全部退场
+ * ================================================================ */
+function CalmHome({ m, onExpand }: { m: HomeModel; onExpand: () => void }) {
+  const { copy, motion: tm, focusTask, focusProject, focusMilestone, settings } = m;
+  const openTaskDialog = useSandglassStore((s) => s.openTaskDialog);
+  const setCmdkOpen = useSandglassStore((s) => s.setCmdkOpen);
+  const updateSettings = useSandglassStore((s) => s.updateSettings);
+  const { onDone } = usePrimaryActions(m);
+  const resume = useOpenResume(focusProject);
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 6 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.18 }}
-      className="flex flex-col gap-5"
+      variants={tm.container}
+      initial="hidden"
+      animate="show"
+      className="relative flex h-full min-h-[540px] flex-col"
     >
-      {/* ==================== MICRO-PIXEL FOCUS INSTRUMENT ==================== */}
-      <section
-        className="rounded-[10px] px-5 py-4"
-        style={{
-          background: 'var(--bg-surface)',
-          border: '1px solid var(--hairline-strong)',
-          boxShadow: 'var(--shadow-card)',
-        }}
+      <motion.div
+        variants={tm.item}
+        data-tauri-drag-region
+        className="flex h-14 shrink-0 items-center justify-between pl-[86px] pr-6"
       >
-        <div className="grid grid-cols-1 items-center gap-5 lg:grid-cols-[96px_minmax(0,1.45fr)_minmax(240px,0.85fr)]">
-          <div
-            className="bg-dot-surface flex h-[100px] w-[96px] items-center justify-center rounded-[8px]"
-            style={{ border: '1px solid var(--hairline)' }}
+        <div data-tauri-drag-region className="flex items-center gap-2 text-[13px] font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+          <MotifIcon motif={settings.motif} size={15} className="text-[var(--accent)]" />
+          {copy.name}
+        </div>
+        <div className="flex items-center gap-1.5">
+          <button
+            type="button"
+            onClick={() => setCmdkOpen(true)}
+            className="font-mono-num h-7 rounded-[var(--radius-sm)] px-2 text-[11px] hover:bg-[var(--bg-hover)]"
+            style={{ border: '1px solid var(--hairline-strong)', color: 'var(--ink-muted)' }}
+            aria-label="搜索或命令"
           >
-            <AmbientEmblem
-              motif={settings.motif}
-              progress={emblemProgress}
-              running={timer.running}
-              burstTick={sandBurstTick}
-              size={78}
-              surface={dark ? 'dark' : 'light'}
-              reducedMotion={settings.motion === 'reduce'}
-            />
-          </div>
+            ⌘K
+          </button>
+          <button
+            type="button"
+            onClick={() => void updateSettings({ themeMode: m.appearance === 'dark' ? 'light' : 'dark' })}
+            className="flex h-7 w-7 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--bg-hover)]"
+            style={{ color: 'var(--ink-muted)' }}
+            aria-label="切换明暗"
+          >
+            {m.appearance === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
+          </button>
+          <button
+            type="button"
+            onClick={onExpand}
+            className="flex h-7 items-center gap-1 rounded-[var(--radius-btn)] px-3 text-xs font-medium hover:bg-[var(--bg-hover)]"
+            style={{ border: '1px solid var(--hairline-strong)', color: 'var(--ink-secondary)' }}
+          >
+            {copy.expandLabel}
+            <ArrowDown size={12} />
+          </button>
+        </div>
+      </motion.div>
 
-          <div className="min-w-0">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-              <div className="flex min-w-0 items-center gap-2 text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-                <span
-                  className="h-2 w-2 shrink-0 rounded-[2px]"
-                  style={{ background: activeFocusProj?.color ?? 'var(--accent)' }}
-                />
-                <span className="truncate">
-                  {activeFocusProj ? activeFocusProj.title : '当前专注'}
-                  {activeFocusMs ? ` / ${activeFocusMs.title}` : ''}
-                </span>
-              </div>
+      <div className="flex min-h-0 flex-1 flex-col items-center justify-center px-8 text-center">
+        <HomeHero m={m} size="clamp(200px, 44vh, 360px)" />
 
-              <div
-                className="relative flex shrink-0 rounded-[6px] p-0.5 text-xs"
-                style={{ background: 'var(--bg-window)' }}
-              >
-                {(['pomodoro', 'stopwatch'] as FocusMode[]).map((m) => {
-                  const active = timer.mode === m;
-                  return (
-                    <button
-                      key={m}
-                      onClick={() => handleSwitchTimerMode(m)}
-                      disabled={timerActive && !active}
-                      title={timerActive && !active ? '本轮结束后可切换模式' : undefined}
-                      className="relative z-10 rounded-[4px] px-2.5 py-0.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45"
-                      style={{ color: active ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
-                    >
-                      {active && (
-                        <motion.span
-                          layoutId="focus-mode-pill"
-                          transition={{ duration: 0.14 }}
-                          className="absolute inset-0 -z-10 rounded-[4px]"
-                          style={{ background: 'var(--bg-surface)', boxShadow: 'var(--shadow-card)' }}
-                        />
-                      )}
-                      {m === 'pomodoro' ? `番茄 ${settings.pomodoroMinutes}′` : '正计时'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+        <motion.p variants={tm.item} className="sg-kicker mt-1 text-[13px]">
+          {copy.kicker}
+        </motion.p>
 
-            <div className="flex flex-wrap items-center gap-4">
-              <PixelClock value={formatTimerMMSS(displaySec)} dotSize={4.4} gap={1.4} running={timer.running} />
-              {activeFocusTask ? (
+        <motion.button
+          layoutId="home-title"
+          transition={tm.layout}
+          type="button"
+          onClick={() => (focusTask ? openTaskDialog({ taskId: focusTask.id }) : openTaskDialog())}
+          className="sg-display mt-3 max-w-[620px] text-[22px] leading-snug tracking-[-0.01em] hover:text-[var(--accent-ink)]"
+          style={{ color: 'var(--ink-primary)' }}
+        >
+          {focusTask ? focusTask.title : '今天想推进什么？'}
+        </motion.button>
+
+        <motion.div
+          variants={tm.item}
+          className="mt-1.5 flex max-w-[620px] flex-wrap items-center justify-center gap-x-2.5 gap-y-1 text-[12.5px]"
+          style={{ color: 'var(--ink-muted)' }}
+        >
+          {focusProject ? (
+            <span className="inline-flex items-center gap-1.5">
+              <span className="h-2 w-2 rounded-[var(--radius-dot)]" style={{ background: focusProject.color }} />
+              {focusProject.title}
+              {focusMilestone ? ` · ${stripStagePrefix(focusMilestone.title)}` : ''}
+            </span>
+          ) : (
+            <span>{focusTask ? '未归属项目的任务' : '新建一个任务，或直接开始一轮自由专注'}</span>
+          )}
+          {resume.path && (
+            <>
+              <span aria-hidden>·</span>
+              <span>
+                停手于{' '}
                 <button
                   type="button"
-                  onClick={() => openTaskDialog({ taskId: activeFocusTask.id })}
-                  className="min-w-0 flex-1 truncate text-left text-[15px] font-semibold transition-colors hover:text-[var(--accent-ink)]"
-                  style={{ color: 'var(--ink-primary)' }}
+                  onClick={() => void resume.open()}
+                  className="border-b border-dashed"
+                  style={{ color: 'var(--accent-ink)', borderColor: 'currentColor' }}
+                  title={resume.path.path}
                 >
-                  {activeFocusTask.title}
+                  {resume.path.label}
                 </button>
-              ) : (
-                <span className="text-sm" style={{ color: 'var(--ink-muted)' }}>
-                  从下方任意项目轨道选择任务开始推进
-                </span>
-              )}
-            </div>
+              </span>
+            </>
+          )}
+        </motion.div>
 
-            <div className="mt-3.5 flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => {
-                  if (!timerActive) void startFocus(activeFocusTask?.id ?? null, timer.mode);
-                  else void toggleFocusRunning();
-                }}
-                className="px-btn-primary flex h-8 items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-semibold text-white"
-                style={{ background: 'var(--accent)' }}
-              >
-                {timer.running ? <Pause size={13} /> : <Play size={13} />}
-                {timer.running ? '暂停' : timerActive ? '继续' : '开始专注'}
-              </button>
+        <div className="mt-5">
+          <HomeTimer m={m} dotSize={7.2} />
+        </div>
 
-              {activeFocusTask && (
+        <div className="mt-6 flex items-center gap-1.5">
+          <PrimaryButton m={m} large />
+          {focusTask && (
+            <motion.button
+              variants={tm.item}
+              type="button"
+              onClick={onDone}
+              className="flex h-10 items-center gap-1 rounded-[var(--radius-btn)] px-3 text-[13px] font-medium hover:text-[var(--ink-primary)]"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <Check size={14} />
+              完成
+            </motion.button>
+          )}
+        </div>
+      </div>
+
+      <div className="relative flex shrink-0 justify-center gap-12 pb-7 pt-4">
+        <CalmStat m={m} id="hours" value={formatHoursShort(m.liveFocusMinutes)} label={copy.statHours} />
+        <CalmStat m={m} id="deliv" value={String(m.deliverables.nearCount)} label={copy.statDeliverables} />
+        <CalmStat m={m} id="streak" value={`${m.weekly.streakDays} 天`} label={copy.statStreak} />
+        <motion.button
+          variants={tm.item}
+          type="button"
+          onClick={onExpand}
+          className="absolute bottom-7 right-7 hidden text-[11px] md:block"
+          style={{ color: 'var(--ink-muted)' }}
+        >
+          滚动或 ↓ 展开
+        </motion.button>
+      </div>
+    </motion.div>
+  );
+}
+
+function CalmStat({ m, id, value, label }: { m: HomeModel; id: string; value: string; label: string }) {
+  return (
+    <div className="flex flex-col items-center gap-0.5">
+      <motion.span
+        layoutId={`home-stat-${id}`}
+        layout="position"
+        transition={m.motion.layout}
+        className="font-mono-num text-[17px]"
+        style={{ color: 'var(--ink-secondary)' }}
+      >
+        {value}
+      </motion.span>
+      <motion.span variants={m.motion.item} className="sg-label">
+        {label}
+      </motion.span>
+    </div>
+  );
+}
+
+/* ================================================================
+ * 推进态：主视觉缩成焦点带左侧仪表，其余模块按主题动效入场
+ * ================================================================ */
+function DetailHome({ m }: { m: HomeModel }) {
+  const { motion: tm } = m;
+  return (
+    <motion.div variants={tm.container} initial="hidden" animate="show" className="flex flex-col gap-8 pb-4">
+      <FocusBand m={m} />
+      <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1.55fr)_minmax(300px,1fr)]">
+        <TracksColumn m={m} />
+        <SideColumn m={m} />
+      </div>
+    </motion.div>
+  );
+}
+
+function FocusBand({ m }: { m: HomeModel }) {
+  const { motion: tm, focusTask, focusProject, focusMilestone, clock, settings, todayStats, copy } = m;
+  const openTaskDialog = useSandglassStore((s) => s.openTaskDialog);
+  const openProject = useSandglassStore((s) => s.openProject);
+  const setTimerMode = useSandglassStore((s) => s.setTimerMode);
+  const toggleSound = useSandglassStore((s) => s.toggleSound);
+  const logDistraction = useSandglassStore((s) => s.logDistraction);
+  const setHyperfocusOpen = useSandglassStore((s) => s.setHyperfocusOpen);
+  const { onDone } = usePrimaryActions(m);
+  const resume = useOpenResume(focusProject);
+  const timerActive = clock.active;
+
+  const iconBtn =
+    'flex h-8 w-8 items-center justify-center rounded-[var(--radius-btn)] transition-colors hover:bg-[var(--bg-hover)] disabled:opacity-40 disabled:hover:bg-transparent';
+
+  return (
+    <section className="sg-l1 grid grid-cols-1 items-center gap-6 px-6 py-5 lg:grid-cols-[150px_minmax(0,1fr)_248px]">
+      <div className="flex justify-center">
+        <HomeHero m={m} size={150} />
+      </div>
+
+      <div className="min-w-0">
+        <motion.div variants={tm.item} className="flex flex-wrap items-center justify-between gap-2">
+          <button
+            type="button"
+            disabled={!focusProject}
+            onClick={() => focusProject && openProject(focusProject.id, focusMilestone?.id ?? null)}
+            className="flex min-w-0 items-center gap-1.5 text-xs enabled:hover:text-[var(--accent-ink)]"
+            style={{ color: 'var(--ink-muted)' }}
+          >
+            <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: focusProject?.color ?? 'var(--accent)' }} />
+            <span className="truncate">
+              {focusProject ? focusProject.title : '当前专注'}
+              {focusMilestone ? ` / ${stripStagePrefix(focusMilestone.title)}` : ''}
+            </span>
+          </button>
+
+          <div className="relative flex shrink-0 rounded-[var(--radius-md)] p-0.5 text-[11.5px]" style={{ background: 'var(--bg-window)' }}>
+            {(['pomodoro', 'stopwatch'] as FocusMode[]).map((mode) => {
+              const on = clock.timer.mode === mode;
+              return (
                 <button
-                  onClick={() => {
-                    if (timerActive && timer.taskId === activeFocusTask.id) void finishFocusSession(true);
-                    else void toggleTaskDone(activeFocusTask.id);
-                  }}
-                  className="flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
+                  key={mode}
+                  type="button"
+                  onClick={() => void setTimerMode(mode)}
+                  disabled={timerActive && !on}
+                  title={timerActive && !on ? '本轮结束后可切换模式' : undefined}
+                  className="relative z-10 rounded-[var(--radius-sm)] px-2.5 py-0.5 font-medium disabled:cursor-not-allowed disabled:opacity-45"
+                  style={{ color: on ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
+                >
+                  {on && (
+                    <motion.span
+                      layoutId="focus-mode-pill"
+                      transition={{ duration: 0.16 }}
+                      className="absolute inset-0 -z-10 rounded-[var(--radius-sm)]"
+                      style={{ background: 'var(--bg-surface)', boxShadow: 'var(--shadow-card)' }}
+                    />
+                  )}
+                  {mode === 'pomodoro' ? `番茄 ${settings.pomodoroMinutes}′` : '正计时'}
+                </button>
+              );
+            })}
+          </div>
+        </motion.div>
+
+        <motion.button
+          layoutId="home-title"
+          transition={tm.layout}
+          type="button"
+          onClick={() => (focusTask ? openTaskDialog({ taskId: focusTask.id }) : openTaskDialog())}
+          className="sg-display mt-1.5 block max-w-full text-left text-[16px] leading-snug hover:text-[var(--accent-ink)]"
+          style={{ color: 'var(--ink-primary)' }}
+        >
+          {focusTask ? focusTask.title : '今天想推进什么？'}
+        </motion.button>
+
+        <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-3">
+          <HomeTimer m={m} dotSize={4.4} />
+          <div className="flex items-center gap-1">
+            <PrimaryButton m={m} />
+            <motion.div variants={tm.item} className="flex items-center gap-1">
+              {focusTask && (
+                <button
+                  type="button"
+                  onClick={onDone}
+                  className="flex h-8 items-center gap-1 rounded-[var(--radius-btn)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
                   style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
                 >
                   <Check size={13} />
-                  完成任务
+                  完成
                 </button>
               )}
-
               <button
+                type="button"
                 onClick={() => void toggleSound()}
-                className="flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium"
-                style={{
-                  background: settings.soundMode !== 'off' ? 'var(--accent-soft)' : 'var(--bg-window)',
-                  color: settings.soundMode !== 'off' ? 'var(--accent-ink)' : 'var(--ink-secondary)',
-                }}
+                className={iconBtn}
+                style={{ color: settings.soundMode !== 'off' ? 'var(--accent-ink)' : 'var(--ink-muted)' }}
+                title={settings.soundMode === 'off' ? '打开白噪音' : '关闭白噪音'}
+                aria-label="白噪音"
               >
-                {settings.soundMode === 'off' ? <VolumeX size={13} /> : <Volume2 size={13} />}
-                {settings.soundMode === 'off' ? '白噪音' : '白噪音 · 开'}
+                {settings.soundMode === 'off' ? <VolumeX size={14} /> : <Volume2 size={14} />}
               </button>
-
               <button
+                type="button"
                 onClick={() => void logDistraction('临时消息打断')}
                 disabled={!timerActive}
-                className="flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
-                style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
+                className={iconBtn}
+                style={{ color: 'var(--ink-muted)' }}
+                title={`记一次分心（本轮 ${clock.timer.distractions}）`}
+                aria-label="记一次分心"
               >
-                <AlertCircle size={13} />
-                记分心 ({timer.distractions})
+                <AlertCircle size={14} />
               </button>
-
               <button
+                type="button"
                 onClick={() => setHyperfocusOpen(true)}
-                className="flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
-                style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
+                className={iconBtn}
+                style={{ color: 'var(--ink-muted)' }}
+                title="全屏专注"
+                aria-label="全屏专注"
               >
-                <Maximize2 size={13} />
-                全屏
+                <Maximize2 size={14} />
               </button>
-            </div>
+            </motion.div>
           </div>
+        </div>
 
-          <div
-            className="flex flex-col justify-between pl-0 lg:border-l lg:pl-5"
-            style={{ borderColor: 'var(--hairline-strong)' }}
+        {(focusProject?.resumeNote || resume.path) && (
+          <motion.p variants={tm.item} className="mt-3 truncate text-xs" style={{ color: 'var(--ink-muted)' }}>
+            停手现场：{focusProject?.resumeNote || '上次的工作目录'}
+            {resume.path && (
+              <>
+                {' · '}
+                <button
+                  type="button"
+                  onClick={() => void resume.open()}
+                  className="sg-link inline-flex items-center gap-1"
+                  title={resume.path.path}
+                >
+                  <FolderOpen size={11} />
+                  {resume.path.label}
+                </button>
+              </>
+            )}
+          </motion.p>
+        )}
+      </div>
+
+      <div className="flex flex-col lg:border-l lg:pl-5" style={{ borderColor: 'var(--hairline)' }}>
+        <div className="flex items-baseline justify-between">
+          <motion.span variants={tm.item} className="sg-label">
+            {copy.statHours}
+          </motion.span>
+          <motion.span
+            layoutId="home-stat-hours"
+            layout="position"
+            transition={tm.layout}
+            className="font-mono-num text-[18px]"
+            style={{ color: 'var(--ink-primary)' }}
           >
-            <div className="mb-2 flex items-center justify-between text-xs">
-              <strong className="text-[13px] font-semibold">今日项目投入</strong>
-              <span className="font-mono-num font-medium" style={{ color: 'var(--ink-muted)' }}>
-                {todayStats.doneCount}/{todayStats.totalCount} · {formatHoursShort(todayStats.focusMinutes)}
-              </span>
-            </div>
-
-            <div className="mb-2.5">
-              <PixelMeter
-                blocks={20}
-                height={9}
-                segments={todayStats.strata.map((seg) => ({ percent: seg.percent, color: seg.color }))}
-              />
-            </div>
-
-            <div className="flex flex-col gap-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-              {todayStats.strata.slice(0, 3).map((seg) => (
-                <div key={seg.label} className="font-mono-num flex items-center justify-between gap-2">
-                  <span className="inline-flex min-w-0 items-center gap-1.5 font-sans">
-                    <span
-                      className="h-2 w-2 shrink-0 rounded-[2px]"
-                      style={{ background: seg.color }}
-                    />
+            {formatHoursShort(m.liveFocusMinutes)}
+          </motion.span>
+        </div>
+        <motion.div variants={tm.item}>
+          <div className="mt-2.5">
+            <PixelMeter
+              blocks={20}
+              height={8}
+              segments={todayStats.strata.map((seg) => ({ percent: seg.percent, color: seg.color }))}
+            />
+          </div>
+          <div className="mt-2.5 flex flex-col gap-1 text-[11.5px]" style={{ color: 'var(--ink-secondary)' }}>
+            {todayStats.strata.length === 0 ? (
+              <span style={{ color: 'var(--ink-muted)' }}>开始第一轮专注后，这里按项目分层</span>
+            ) : (
+              todayStats.strata.slice(0, 3).map((seg) => (
+                <div key={seg.label} className="flex items-center justify-between gap-2">
+                  <span className="inline-flex min-w-0 items-center gap-1.5">
+                    <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: seg.color }} />
                     <span className="truncate">{seg.label}</span>
                   </span>
-                  <span className="shrink-0 font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                  <span className="font-mono-num shrink-0" style={{ color: 'var(--ink-muted)' }}>
                     {seg.percent}%
                   </span>
                 </div>
-              ))}
-            </div>
+              ))
+            )}
           </div>
-        </div>
-      </section>
-
-      {/* ==================== MULTI-PROJECT COMMAND DECK + DELIVERABLE RADAR ==================== */}
-      <div className="grid grid-cols-1 items-start gap-5 xl:grid-cols-[minmax(0,1.68fr)_minmax(300px,0.88fr)]">
-        {/* Left: Horizontal Long-Term Project Tracks */}
-        <div className="flex flex-col gap-3.5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap items-center gap-1.5">
-              <h2 className="mr-2 text-[14px] font-bold">活跃长期项目轨道</h2>
-              {tags.map((t) => (
-                <button
-                  key={t}
-                  onClick={() => setTagFilter(t)}
-                  className="rounded-[5px] px-2.5 py-1 text-xs font-medium transition-colors"
-                  style={{
-                    background: tagFilter === t ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                    color: tagFilter === t ? 'var(--accent-ink)' : 'var(--ink-muted)',
-                  }}
-                >
-                  {t === '全部' ? t : `#${t}`}
-                </button>
-              ))}
-            </div>
-
-            <button
-              onClick={() => setView('calendar')}
-              className="flex items-center gap-1 rounded-[5px] px-2.5 py-1 text-xs font-medium hover:bg-[var(--accent-soft)]"
-              style={{ color: 'var(--accent-ink)' }}
-            >
-              打开双层甘特时间轴
-              <ArrowUpRight size={13} />
-            </button>
+          <div className="font-mono-num mt-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+            {copy.progressVerb} {todayStats.doneCount}/{todayStats.totalCount}
           </div>
+        </motion.div>
+      </div>
+    </section>
+  );
+}
 
-          {activeTracks.map((item, idx) => {
-            const p = item.project;
-            const projTasks = tasks.filter((t) => t.projectId === p.id && !t.done);
-            const currentMs = p.milestones.find((m) => !m.done) ?? p.milestones[p.milestones.length - 1] ?? null;
-            const doneDeliverables = p.deliverables.filter((d) => d.status === 'delivered').length;
-            const pulse = computeProjectDailyPulse(p.id, tasks, focusSessions, pulseDates);
-            const isCollapsed = collapsedTracks[p.id] ?? (idx >= 3);
+/* ---------------- 项目轨道：一张展开卡 + 其余折叠行 ---------------- */
+function TracksColumn({ m }: { m: HomeModel }) {
+  const { motion: tm, health, focusProject } = m;
+  const setView = useSandglassStore((s) => s.setView);
+  const [tagFilter, setTagFilter] = useState('全部');
+  const [expandedId, setExpandedId] = useState<string | null>(null);
 
-            return (
-              <div
-                key={p.id}
-                className="rounded-[8px] p-4"
+  const active = useMemo(
+    () =>
+      health
+        .filter((h) => h.project.status !== 'done')
+        .sort((a, b) => Number(b.project.status === 'active') - Number(a.project.status === 'active')),
+    [health],
+  );
+  const tags = useMemo(() => ['全部', ...new Set(active.map((h) => h.project.tag).filter(Boolean))], [active]);
+  const tracks = active.filter((h) => tagFilter === '全部' || h.project.tag === tagFilter);
+  const openId =
+    expandedId && tracks.some((t) => t.project.id === expandedId)
+      ? expandedId
+      : (focusProject && tracks.some((t) => t.project.id === focusProject.id) ? focusProject.id : tracks[0]?.project.id) ?? null;
+
+  return (
+    <section className="min-w-0">
+      <motion.div variants={tm.item} className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap items-center gap-1">
+          <h2 className="sg-section-title mr-2">项目轨道</h2>
+          {tags.length > 2 &&
+            tags.map((t) => (
+              <button
+                key={t}
+                type="button"
+                onClick={() => setTagFilter(t)}
+                className="rounded-[var(--radius-sm)] px-2 py-0.5 text-[11.5px] font-medium transition-colors"
                 style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--hairline-strong)',
-                  boxShadow: 'var(--shadow-card)',
+                  background: tagFilter === t ? 'var(--accent-soft)' : 'transparent',
+                  color: tagFilter === t ? 'var(--accent-ink)' : 'var(--ink-muted)',
                 }}
               >
-                {/* Track Header */}
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0 flex-1">
-                    <div className="mb-1 flex flex-wrap items-center gap-2">
-                      <span
-                        className="font-mono-num rounded-[4px] px-1.5 py-0.5 text-[11px] font-bold text-white"
-                        style={{ background: p.color }}
-                      >
-                        {String(idx + 1).padStart(2, '0')}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedProjectId(p.id);
-                          setView('projects');
-                        }}
-                        className="truncate text-left text-[15px] font-bold tracking-tight hover:text-[var(--accent-ink)]"
-                      >
-                        {p.title}
-                      </button>
-                      {p.stakeholder && (
-                        <span
-                          className="rounded-[4px] px-2 py-0.5 text-[11px] font-medium"
-                          style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
-                        >
-                          {p.stakeholder}
-                        </span>
-                      )}
-                      {item.stagnant && (
-                        <span
-                          className="font-mono-num rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
-                          style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}
-                        >
-                          停滞 {item.daysSinceActivity}D
-                        </span>
-                      )}
-                      {item.daysLeft !== null && (
-                        <span
-                          className="font-mono-num rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
-                          style={{
-                            background: item.daysLeft <= 5 ? 'var(--danger-soft)' : 'var(--accent-soft)',
-                            color: item.daysLeft <= 5 ? 'var(--danger)' : 'var(--accent-ink)',
-                          }}
-                        >
-                          {item.daysLeft >= 0 ? `剩 ${item.daysLeft}D` : `超 ${-item.daysLeft}D`}
-                        </span>
-                      )}
-                    </div>
+                {t === '全部' ? t : `#${t}`}
+              </button>
+            ))}
+        </div>
+        <button type="button" onClick={() => setView('calendar')} className="sg-link">
+          甘特时间轴 →
+        </button>
+      </motion.div>
 
-                    {p.resumeNote && (
-                      <p className="truncate text-xs" style={{ color: 'var(--ink-muted)' }}>
-                        现场：{p.resumeNote}
-                      </p>
-                    )}
-                  </div>
+      {tracks.length === 0 ? (
+        <motion.p variants={tm.item} className="py-6 text-xs" style={{ color: 'var(--ink-muted)' }}>
+          还没有进行中的项目。到「项目工作台」新建一个长期项目，它会出现在这里。
+        </motion.p>
+      ) : (
+        <motion.div variants={tm.item} className="flex flex-col">
+          {tracks.map((item) =>
+            item.project.id === openId ? (
+              <TrackCard key={item.project.id} m={m} item={item} />
+            ) : (
+              <TrackRow key={item.project.id} m={m} item={item} onExpand={() => setExpandedId(item.project.id)} />
+            ),
+          )}
+        </motion.div>
+      )}
+    </section>
+  );
+}
 
-                  {/* Native Local Workspace & Link Quick Launch */}
-                  <div className="flex shrink-0 items-center gap-1.5">
-                    {p.localPaths[0] && (
-                      <button
-                        type="button"
-                        onClick={() => void handleOpenLocalPath(p.localPaths[0].path)}
-                        title={`打开本地路径：${p.localPaths[0].path}`}
-                        className="flex h-7 items-center gap-1 rounded-[5px] px-2 text-xs font-medium hover:bg-[var(--bg-hover)]"
-                        style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
-                      >
-                        <FolderOpen size={12} className="shrink-0" />
-                        <span className="hidden max-w-[96px] truncate sm:inline">{p.localPaths[0].label}</span>
-                      </button>
-                    )}
-                    {p.links[0] && (
-                      <button
-                        type="button"
-                        onClick={() => void desktopBridge.openExternal(p.links[0].url)}
-                        title={`打开链接：${p.links[0].label}`}
-                        className="flex h-7 items-center gap-1 rounded-[5px] px-2 text-xs font-medium hover:bg-[var(--bg-hover)]"
-                        style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
-                      >
-                        <ExternalLink size={12} className="shrink-0" />
-                        <span className="hidden max-w-[96px] truncate sm:inline">{p.links[0].label}</span>
-                      </button>
-                    )}
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setSelectedProjectId(p.id);
-                        setView('projects');
-                      }}
-                      className="flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-xs font-semibold hover:bg-[var(--accent-soft)]"
-                      style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
-                    >
-                      工作台
-                      <ArrowUpRight size={12} />
-                    </button>
-                  </div>
-                </div>
+function DaysChip({ item }: { item: ProjectHealthItem }) {
+  if (item.stagnant) {
+    return (
+      <span className="sg-chip font-mono-num" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+        停滞 {item.daysSinceActivity} 天
+      </span>
+    );
+  }
+  if (item.daysLeft === null) return null;
+  const urgent = item.daysLeft <= 5;
+  return (
+    <span
+      className="sg-chip font-mono-num"
+      style={urgent ? { background: 'var(--danger-soft)', color: 'var(--danger)' } : undefined}
+    >
+      {item.daysLeft >= 0 ? `剩 ${item.daysLeft} 天` : `超期 ${-item.daysLeft} 天`}
+    </span>
+  );
+}
 
-                {/* Phase Stepper + 14-day Real Effort Micro-Pixel Pulse */}
-                <div
-                  className="mt-3 flex flex-wrap items-center justify-between gap-3 pt-3"
-                  style={{ borderTop: '1px solid var(--hairline)' }}
-                >
-                  <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
-                    {p.milestones.map((ms, mIdx) => {
-                      const isCur = currentMs?.id === ms.id && !ms.done;
-                      return (
-                        <button
-                          key={ms.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedProjectId(p.id);
-                            setView('projects');
-                          }}
-                          className="flex items-center gap-1.5 rounded-[5px] px-2 py-1 text-[11.5px] font-medium transition-colors"
-                          style={{
-                            background: ms.done
-                              ? 'var(--success-soft)'
-                              : isCur
-                                ? 'var(--accent-soft)'
-                                : 'var(--bg-window)',
-                            color: ms.done
-                              ? 'var(--success)'
-                              : isCur
-                                ? 'var(--accent-ink)'
-                                : 'var(--ink-muted)',
-                          }}
-                        >
-                          <span className="font-mono-num font-bold">M{mIdx + 1}</span>
-                          <span className="max-w-[140px] truncate">
-                            {ms.title.replace(/^阶段[一二三四五六七八九十\d]+[：:]\s*/, '')}
-                          </span>
-                          {ms.done && <Check size={10} strokeWidth={3} />}
-                        </button>
-                      );
-                    })}
-                  </div>
+function TrackCard({ m, item }: { m: HomeModel; item: ProjectHealthItem }) {
+  const p = item.project;
+  const tasks = m.tasks;
+  const openProject = useSandglassStore((s) => s.openProject);
+  const openTaskDialog = useSandglassStore((s) => s.openTaskDialog);
+  const startFocus = useSandglassStore((s) => s.startFocus);
+  const toggleTaskDone = useSandglassStore((s) => s.toggleTaskDone);
+  const [showTasks, setShowTasks] = useState(false);
 
-                  {/* 14-Day Real Daily Effort Pixel Strip */}
-                  <div className="flex shrink-0 items-center gap-2.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    <span className="font-mono-num">
-                      交付 {doneDeliverables}/{p.deliverables.length}
-                    </span>
-                    <div className="flex items-center gap-[2px]" title="近 14 天真实投入点阵">
-                      {pulse.map((cell) => (
-                        <span
-                          key={cell.date}
-                          title={`${cell.date} · ${cell.minutes}m`}
-                          className="h-2.5 w-2.5 rounded-[1.5px]"
-                          style={{ background: `var(--heat-${cell.level})` }}
-                        />
-                      ))}
-                    </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        setCollapsedTracks((prev) => ({ ...prev, [p.id]: !isCollapsed }))
-                      }
-                      className="flex items-center gap-0.5 rounded-[4px] px-1.5 py-0.5 font-mono-num hover:bg-[var(--bg-hover)]"
-                      aria-label={isCollapsed ? '展开项目任务' : '收起项目任务'}
-                    >
-                      {isCollapsed ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
-                      {projTasks.length}
-                    </button>
-                  </div>
-                </div>
+  const today = todayIso();
+  const pulseDates = useMemo(() => Array.from({ length: 14 }, (_, i) => shiftIso(today, i - 13)), [today]);
+  const sessions = useSandglassStore((s) => s.focusSessions);
+  const realPulse = useMemo(
+    () => computeProjectDailyPulse(p.id, tasks, sessions, pulseDates),
+    [p.id, pulseDates, sessions, tasks],
+  );
 
-                {/* Project Small Tasks Stream */}
-                <AnimatePresence initial={false}>
-                  {!isCollapsed && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      transition={{ duration: 0.16 }}
-                      className="mt-2.5 overflow-hidden pt-2"
-                      style={{ borderTop: '1px dashed var(--hairline)' }}
-                    >
-                      <div className="flex flex-col gap-1">
-                        {projTasks.slice(0, 4).map((t) => {
-                          const ms = t.milestoneId
-                            ? p.milestones.find((m) => m.id === t.milestoneId)
-                            : null;
-                          const isOver = t.dueDate !== null && t.dueDate < today;
-                          const isActive = timer.taskId === t.id;
-                          return (
-                            <div
-                              key={t.id}
-                              className="flex items-center gap-2.5 rounded-[5px] px-2 py-1.5 transition-colors hover:bg-[var(--bg-elevated)]"
-                              style={{ background: isActive ? 'var(--accent-soft)' : undefined }}
-                            >
-                              <button
-                                type="button"
-                                onClick={() => void toggleTaskDone(t.id)}
-                                aria-label="标记完成"
-                                className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[3px] border-[1.5px]"
-                                style={{
-                                  borderColor: isOver ? 'var(--danger)' : 'var(--hairline-strong)',
-                                  background: 'var(--bg-surface)',
-                                }}
-                              />
-                              <button
-                                type="button"
-                                onClick={() => openTaskDialog({ taskId: t.id })}
-                                className="min-w-0 flex-1 truncate text-left text-[13.5px] font-medium hover:text-[var(--accent-ink)]"
-                              >
-                                {t.title}
-                              </button>
-                              {ms && (
-                                <span
-                                  className="hidden shrink-0 rounded-[4px] px-1.5 py-0.5 text-[11px] sm:inline"
-                                  style={{ background: 'var(--bg-window)', color: 'var(--ink-muted)' }}
-                                >
-                                  {ms.title.split(/[：:]/)[0]}
-                                </span>
-                              )}
-                              {isOver && (
-                                <span
-                                  className="font-mono-num shrink-0 rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
-                                  style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
-                                >
-                                  逾期 {-daysFromToday(t.dueDate!, today)}D
-                                </span>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => void startFocus(t.id)}
-                                className="flex h-6 shrink-0 items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
-                                style={{ background: 'var(--badge-bg)', color: 'var(--ink-secondary)' }}
-                              >
-                                <Play size={10} />
-                                专注
-                              </button>
-                            </div>
-                          );
-                        })}
+  const openTasks = tasks.filter((t) => t.projectId === p.id && !t.done);
+  const currentMs = p.milestones.find((ms) => !ms.done) ?? null;
+  const next =
+    (currentMs ? openTasks.find((t) => t.milestoneId === currentMs.id) : null) ?? openTasks[0] ?? null;
+  const delivered = p.deliverables.filter((d) => d.status === 'delivered').length;
+  const timerTaskId = m.clock.timer.taskId;
 
-                        <div className="mt-1 flex items-center justify-between px-2 pt-1 text-xs">
-                          <button
-                            type="button"
-                            onClick={() =>
-                              openTaskDialog({
-                                defaultProjectId: p.id,
-                                defaultMilestoneId: currentMs?.id ?? null,
-                              })
-                            }
-                            className="flex items-center gap-1 font-medium hover:underline"
-                            style={{ color: 'var(--accent-ink)' }}
-                          >
-                            <Plus size={12} />
-                            在当前阶段新建小任务
-                          </button>
-                          <span className="font-mono-num text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                            累计投入 {formatHoursShort(item.totalFocusMinutes)} · 完成 {item.doneTasks}/{item.totalTasks}
-                          </span>
-                        </div>
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-              </div>
+  return (
+    <motion.div
+      layout
+      transition={m.motion.layout}
+      className="mb-2 rounded-[var(--radius-lg)] px-4 py-3.5"
+      style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)' }}
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <button
+            type="button"
+            onClick={() => openProject(p.id)}
+            className="inline-flex max-w-full items-center gap-2 text-left text-[14.5px] font-semibold hover:text-[var(--accent-ink)]"
+          >
+            <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: p.color }} />
+            <span className="truncate">{p.title}</span>
+          </button>
+          {p.stakeholder && (
+            <span className="ml-2 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+              · {p.stakeholder}
+            </span>
+          )}
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5">
+          <DaysChip item={item} />
+        </div>
+      </div>
+
+      {p.milestones.length > 0 && (
+        <div
+          className="mt-3.5 grid gap-1"
+          style={{ gridTemplateColumns: `repeat(${Math.min(p.milestones.length, 5)}, minmax(0, 1fr))` }}
+        >
+          {p.milestones.slice(0, 5).map((ms) => {
+            const cur = currentMs?.id === ms.id;
+            return (
+              <button
+                key={ms.id}
+                type="button"
+                onClick={() => openProject(p.id, ms.id)}
+                className="group min-w-0 text-left text-[11px]"
+                style={{ color: cur ? 'var(--ink-primary)' : 'var(--ink-muted)', fontWeight: cur ? 600 : 400 }}
+                title={`${ms.title}${ms.done ? '（已完成）' : ''} · 打开该阶段任务`}
+              >
+                <i
+                  className="mb-1.5 block h-1 rounded-[var(--radius-bar)] transition-opacity group-hover:opacity-70"
+                  style={{
+                    background: ms.done ? 'var(--ink-muted)' : cur ? 'var(--accent)' : 'var(--hairline-strong)',
+                  }}
+                />
+                <span className="block truncate">{stripStagePrefix(ms.title)}</span>
+              </button>
             );
           })}
         </div>
+      )}
 
-        {/* Right Column: Deliverable Acceptance Radar + Today Completed & Quick Win */}
-        <div className="flex flex-col gap-4">
-          {/* Deliverable Acceptance Radar */}
-          <div
-            className="rounded-[8px] p-4"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-[13.5px] font-bold">
-                <PackageCheck size={15} style={{ color: 'var(--accent)' }} />
-                待交付成果与验收
-              </h2>
-              <span className="font-mono-num text-xs" style={{ color: 'var(--ink-muted)' }}>
-                {upcomingDeliverables.length} 项进行中
-              </span>
-            </div>
+      <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+        <div className="flex items-center gap-[3px]" title="近 14 天真实投入">
+          {realPulse.map((cell) => (
+            <span
+              key={cell.date}
+              title={`${cell.date} · ${cell.minutes}m`}
+              className="h-[9px] w-[9px] rounded-[var(--radius-dot)]"
+              style={{ background: `var(--heat-${cell.level})` }}
+            />
+          ))}
+        </div>
+        <span className="font-mono-num">
+          累计 {formatHoursShort(item.totalFocusMinutes)} · 交付 {delivered}/{p.deliverables.length}
+        </span>
+      </div>
 
-            <div className="flex flex-col gap-2.5">
-              {upcomingDeliverables.length === 0 ? (
-                <div className="py-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  所有已规划交付物均已完成交付
-                </div>
-              ) : (
-                upcomingDeliverables.map(({ projectId, projectTitle, stakeholder, projectColor, deliverable }) => {
-                  const tone = DELIVERABLE_TONE[deliverable.status];
-                  return (
-                    <div
-                      key={deliverable.id}
-                      className="rounded-[6px] p-2.5"
-                      style={{ background: 'var(--bg-window)' }}
-                    >
-                      <div className="mb-1 flex items-start justify-between gap-2">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedProjectId(projectId);
-                            setView('projects');
-                          }}
-                          className="min-w-0 flex-1 text-left text-[13px] font-semibold leading-snug hover:text-[var(--accent-ink)]"
-                        >
-                          {deliverable.title}
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => void cycleDeliverableStatus(projectId, deliverable.id)}
-                          title="点击切换验收状态"
-                          className="shrink-0 rounded-[4px] px-2 py-0.5 text-[11px] font-semibold"
-                          style={{ background: tone.bg, color: tone.fg }}
-                        >
-                          {DELIVERABLE_STATUS_LABEL[deliverable.status]}
-                        </button>
-                      </div>
-
-                      <div className="flex items-center justify-between gap-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                        <span className="flex min-w-0 items-center gap-1.5 truncate">
-                          <span className="h-1.5 w-1.5 shrink-0 rounded-[1px]" style={{ background: projectColor }} />
-                          <span className="truncate">{stakeholder || projectTitle}</span>
-                        </span>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                          {deliverable.localPath && (
-                            <button
-                              type="button"
-                              onClick={() => void handleOpenLocalPath(deliverable.localPath)}
-                              title={`打开本地文件：${deliverable.localPath}`}
-                              className="hover:text-[var(--accent-ink)]"
-                            >
-                              <FolderOpen size={12} />
-                            </button>
-                          )}
-                          {deliverable.targetDate && (
-                            <span className="font-mono-num">{deliverable.targetDate.slice(5)}</span>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </div>
-
-          {/* Today Completed Log & Quick Win Capture */}
-          <div
-            className="rounded-[8px] p-4"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-[13.5px] font-bold">
-                <Flag size={14} style={{ color: 'var(--accent)' }} />
-                今日已推进记录
-              </h2>
-              <button
-                onClick={() => setView('telemetry')}
-                className="text-xs font-medium"
-                style={{ color: 'var(--accent-ink)' }}
-              >
-                复盘档案
-              </button>
-            </div>
-
-            <form
-              onSubmit={(e) => void handleQuickWin(e)}
-              className="mb-3 flex items-center gap-1.5 rounded-[6px] px-2.5 py-1.5"
-              style={{ background: 'var(--bg-window)' }}
+      <div className="mt-3 flex items-center gap-2 pt-2.5 text-[12.5px]" style={{ borderTop: '1px solid var(--hairline)' }}>
+        {next ? (
+          <>
+            <button
+              type="button"
+              onClick={() => void startFocus(next.id)}
+              className="flex h-[22px] w-[22px] shrink-0 items-center justify-center rounded-[var(--radius-sm)]"
+              style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+              aria-label={`专注：${next.title}`}
+              title="以此任务开始专注"
             >
-              <Sparkles size={13} style={{ color: 'var(--success)' }} />
-              <input
-                value={quickWinText}
-                onChange={(e) => setQuickWinText(e.target.value)}
-                placeholder="补记刚做完的计划外产出，回车入账…"
-                className="flex-1 bg-transparent text-xs outline-none"
-                style={{ color: 'var(--ink-primary)' }}
-              />
-            </form>
+              <Play size={10} />
+            </button>
+            <button
+              type="button"
+              onClick={() => openTaskDialog({ taskId: next.id })}
+              className="min-w-0 flex-1 truncate text-left hover:text-[var(--accent-ink)]"
+            >
+              <span style={{ color: 'var(--ink-muted)' }}>下一步：</span>
+              {next.title}
+            </button>
+          </>
+        ) : (
+          <span className="flex-1" style={{ color: 'var(--ink-muted)' }}>
+            当前阶段没有待办
+          </span>
+        )}
+        <button
+          type="button"
+          onClick={() => setShowTasks((v) => !v)}
+          className="font-mono-num flex shrink-0 items-center gap-0.5 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px] hover:bg-[var(--bg-hover)]"
+          style={{ color: 'var(--ink-muted)' }}
+          aria-expanded={showTasks}
+        >
+          {openTasks.length} 项
+          <ChevronDown size={12} className={`transition-transform ${showTasks ? 'rotate-180' : ''}`} />
+        </button>
+      </div>
 
-            <div className="flex flex-col gap-1.5">
-              {todayStats.completedToday.length === 0 ? (
-                <div className="py-2 text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  勾选左侧任务后将自动汇总到此
-                </div>
-              ) : (
-                todayStats.completedToday.slice(0, 5).map((t) => (
+      <AnimatePresence initial={false}>
+        {showTasks && (
+          <motion.div
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.18 }}
+            className="overflow-hidden"
+          >
+            <div className="mt-1.5 flex flex-col">
+              {openTasks.slice(0, 6).map((t) => {
+                const overdue = t.dueDate !== null && t.dueDate < today;
+                return (
                   <div
                     key={t.id}
-                    className="flex items-baseline gap-2 py-1 text-xs"
-                    style={{ borderBottom: '1px solid var(--hairline)' }}
+                    className="group flex items-center gap-2.5 rounded-[var(--radius-sm)] px-1 py-1.5 hover:bg-[var(--bg-hover)]"
+                    style={{ background: timerTaskId === t.id ? 'var(--accent-soft)' : undefined }}
                   >
-                    <span className="font-mono-num shrink-0" style={{ color: 'var(--accent-ink)' }}>
+                    <button
+                      type="button"
+                      onClick={() => void toggleTaskDone(t.id)}
+                      aria-label={`完成：${t.title}`}
+                      className="h-3.5 w-3.5 shrink-0 rounded-[var(--radius-sm)] border-[1.5px]"
+                      style={{ borderColor: overdue ? 'var(--danger)' : 'var(--hairline-strong)' }}
+                    />
+                    <button
+                      type="button"
+                      onClick={() => openTaskDialog({ taskId: t.id })}
+                      className="min-w-0 flex-1 truncate text-left text-[12.5px] hover:text-[var(--accent-ink)]"
+                    >
+                      {t.title}
+                    </button>
+                    {overdue && (
+                      <span className="sg-chip font-mono-num" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                        逾期 {-daysFromToday(t.dueDate!, today)} 天
+                      </span>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => void startFocus(t.id)}
+                      className="flex h-6 shrink-0 items-center gap-1 rounded-[var(--radius-sm)] px-2 text-[11px] opacity-0 transition-opacity hover:bg-[var(--accent-soft)] focus-visible:opacity-100 group-hover:opacity-100"
+                      style={{ color: 'var(--accent-ink)' }}
+                    >
+                      <Play size={10} />
+                      专注
+                    </button>
+                  </div>
+                );
+              })}
+              <button
+                type="button"
+                onClick={() => openTaskDialog({ defaultProjectId: p.id, defaultMilestoneId: currentMs?.id ?? null })}
+                className="sg-link mt-1 inline-flex items-center gap-1 self-start px-1"
+              >
+                <Plus size={12} />
+                在当前阶段新建任务
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </motion.div>
+  );
+}
+
+function TrackRow({ m, item, onExpand }: { m: HomeModel; item: ProjectHealthItem; onExpand: () => void }) {
+  const p = item.project;
+  const currentMs = p.milestones.find((ms) => !ms.done) ?? null;
+  return (
+    <motion.button
+      layout
+      transition={m.motion.layout}
+      type="button"
+      onClick={onExpand}
+      className="sg-row flex w-full items-center gap-2.5 px-1 py-3 text-left text-[12.5px] hover:bg-[var(--bg-hover)]"
+    >
+      <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: p.color }} />
+      <span className="min-w-0 flex-1 truncate">
+        {p.title}
+        {currentMs && (
+          <span className="text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+            {' '}
+            · {stripStagePrefix(currentMs.title)}
+          </span>
+        )}
+      </span>
+      <span
+        className="hidden h-1 w-14 shrink-0 overflow-hidden rounded-[var(--radius-bar)] sm:block"
+        style={{ background: 'var(--hairline-strong)' }}
+        title={`任务完成 ${item.progressPercent}%`}
+      >
+        <i className="block h-full" style={{ width: `${item.progressPercent}%`, background: p.color }} />
+      </span>
+      <DaysChip item={item} />
+    </motion.button>
+  );
+}
+
+/* ---------------- 右栏：临近交付（L2）+ 随手记 / 今日完成（L3） ---------------- */
+function SideColumn({ m }: { m: HomeModel }) {
+  const { motion: tm, deliverables, copy, todayStats, focusProject } = m;
+  const openProject = useSandglassStore((s) => s.openProject);
+  const updateDeliverable = useSandglassStore((s) => s.updateDeliverable);
+  const logQuickWin = useSandglassStore((s) => s.logQuickWin);
+  const setView = useSandglassStore((s) => s.setView);
+  const showToast = useSandglassStore((s) => s.showToast);
+  const [quickWin, setQuickWin] = useState('');
+  const [showDone, setShowDone] = useState(false);
+  const today = todayIso();
+
+  return (
+    <section className="min-w-0">
+      <div className="mb-1 flex items-baseline justify-between">
+        <h2 className="sg-section-title flex items-baseline gap-1.5">
+          <motion.span variants={tm.item}>{copy.statDeliverables}</motion.span>
+          <motion.span
+            layoutId="home-stat-deliv"
+            layout="position"
+            transition={tm.layout}
+            className="font-mono-num text-[14px]"
+            style={{ color: 'var(--ink-muted)' }}
+          >
+            {deliverables.nearCount}
+          </motion.span>
+        </h2>
+        <motion.button variants={tm.item} type="button" onClick={() => setView('projects')} className="sg-link">
+          全部 {deliverables.total} →
+        </motion.button>
+      </div>
+
+      <motion.div variants={tm.item}>
+        {deliverables.list.length === 0 ? (
+          <p className="py-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            所有已规划的交付物都已交付。
+          </p>
+        ) : (
+          deliverables.list.map(({ project, deliverable: d }) => {
+            const tone = DELIVERABLE_TONE[d.status];
+            const overdue = !!d.targetDate && d.targetDate < today;
+            return (
+              <div key={d.id} className="sg-row flex items-center gap-2.5 py-2.5">
+                <select
+                  value={d.status}
+                  onChange={(e) =>
+                    void updateDeliverable(project.id, d.id, { status: e.target.value as DeliverableStatus })
+                  }
+                  aria-label={`验收状态：${d.title}`}
+                  className="shrink-0 cursor-pointer appearance-none rounded-[var(--radius-sm)] px-2 py-0.5 text-center text-[11px] font-semibold outline-none"
+                  style={{ background: tone.bg, color: tone.fg }}
+                >
+                  {(Object.keys(DELIVERABLE_STATUS_LABEL) as DeliverableStatus[]).map((s) => (
+                    <option key={s} value={s}>
+                      {DELIVERABLE_STATUS_LABEL[s]}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  onClick={() => openProject(project.id)}
+                  className="min-w-0 flex-1 text-left"
+                >
+                  <span className="block truncate text-[12.5px] hover:text-[var(--accent-ink)]">{d.title}</span>
+                  <span className="block truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    {project.stakeholder || project.title}
+                  </span>
+                </button>
+                {d.localPath && (
+                  <button
+                    type="button"
+                    onClick={async () => showToast((await desktopBridge.openLocalPath(d.localPath)).message)}
+                    title={`打开本地文件：${d.localPath}`}
+                    className="shrink-0 hover:text-[var(--accent-ink)]"
+                    style={{ color: 'var(--ink-muted)' }}
+                    aria-label="打开本地文件"
+                  >
+                    <FolderOpen size={12} />
+                  </button>
+                )}
+                {d.targetDate && (
+                  <span
+                    className="font-mono-num shrink-0 text-[11px]"
+                    style={{ color: overdue ? 'var(--danger)' : 'var(--ink-muted)' }}
+                  >
+                    {d.targetDate.slice(5)}
+                  </span>
+                )}
+              </div>
+            );
+          })
+        )}
+      </motion.div>
+
+      <motion.form
+        variants={tm.item}
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!quickWin.trim()) return;
+          void logQuickWin(quickWin, focusProject?.id ?? null, 20);
+          setQuickWin('');
+        }}
+        className="mt-6 flex items-center gap-2 border-b pb-2"
+        style={{ borderColor: 'var(--hairline)' }}
+      >
+        <Sparkles size={13} style={{ color: 'var(--ink-muted)' }} />
+        <input
+          value={quickWin}
+          onChange={(e) => setQuickWin(e.target.value)}
+          placeholder="补记一条计划外产出，回车入账"
+          className="flex-1 bg-transparent text-xs outline-none placeholder:text-[var(--ink-muted)]"
+          style={{ color: 'var(--ink-primary)' }}
+        />
+      </motion.form>
+
+      <motion.div variants={tm.item} className="mt-2">
+        <button
+          type="button"
+          onClick={() => setShowDone((v) => !v)}
+          className="flex items-center gap-1 text-[11.5px]"
+          style={{ color: 'var(--ink-muted)' }}
+          aria-expanded={showDone}
+        >
+          <ChevronDown size={12} className={`transition-transform ${showDone ? '' : '-rotate-90'}`} />
+          今日已完成 {todayStats.completedToday.length}
+        </button>
+        <AnimatePresence initial={false}>
+          {showDone && (
+            <motion.div
+              initial={{ opacity: 0, height: 0 }}
+              animate={{ opacity: 1, height: 'auto' }}
+              exit={{ opacity: 0, height: 0 }}
+              transition={{ duration: 0.18 }}
+              className="overflow-hidden"
+            >
+              {todayStats.completedToday.length === 0 ? (
+                <p className="py-2 pl-4 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+                  完成的任务会汇总在这里
+                </p>
+              ) : (
+                todayStats.completedToday.slice(0, 8).map((t) => (
+                  <div key={t.id} className="flex items-baseline gap-2 py-1 pl-4 text-[11.5px]">
+                    <span className="font-mono-num shrink-0" style={{ color: 'var(--ink-muted)' }}>
                       {t.completedAt ? formatTimeHHMM(t.completedAt) : '--:--'}
                     </span>
-                    <span className="flex-1 truncate" style={{ color: 'var(--ink-secondary)' }}>
+                    <span className="truncate" style={{ color: 'var(--ink-secondary)' }}>
                       {t.title}
                     </span>
                   </div>
                 ))
               )}
-            </div>
-          </div>
-        </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+      </motion.div>
+
+      <div className="mt-5 flex items-center justify-between text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+        <motion.span variants={tm.item} className="flex gap-3">
+          <button type="button" onClick={() => setView('telemetry')} className="sg-link">
+            本周复盘 →
+          </button>
+          <button type="button" onClick={() => setView('calendar')} className="sg-link">
+            阶段档案 →
+          </button>
+        </motion.span>
+        <span className="flex items-baseline gap-1">
+          <motion.span variants={tm.item}>{copy.statStreak}</motion.span>
+          <motion.span layoutId="home-stat-streak" layout="position" transition={tm.layout} className="font-mono-num">
+            {m.weekly.streakDays} 天
+          </motion.span>
+        </span>
       </div>
-    </motion.div>
+    </section>
+  );
+}
+
+/* ================================================================
+ * 入口：两种形态 + 滚轮 / 方向键切换
+ * ================================================================ */
+export function TodayView() {
+  const m = useHomeModel();
+  const homeMode = m.settings.homeMode;
+  const setHomeMode = useSandglassStore((s) => s.setHomeMode);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  const switchTo = (mode: 'calm' | 'detail') => {
+    const scroller = rootRef.current?.closest('main');
+    if (scroller) scroller.scrollTop = 0;
+    setHomeMode(mode);
+  };
+
+  // 滚轮：意境态向下滚进入推进态；推进态在顶部停稳后继续上滚回到意境态
+  useEffect(() => {
+    const root = rootRef.current;
+    const scroller = root?.closest('main') as HTMLElement | null;
+    if (!scroller) return;
+    let acc = 0;
+    const lockedUntil = performance.now() + 700;
+    let atTopSince = scroller.scrollTop <= 0 ? performance.now() : Infinity;
+    const onScroll = () => {
+      if (scroller.scrollTop <= 0) {
+        if (atTopSince === Infinity) atTopSince = performance.now();
+      } else {
+        atTopSince = Infinity;
+        acc = 0;
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      const now = performance.now();
+      if (now < lockedUntil || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
+      if (homeMode === 'calm') {
+        if (e.deltaY > 0) {
+          acc += e.deltaY;
+          if (acc > 40) setHomeMode('detail');
+        } else acc = 0;
+        return;
+      }
+      if (scroller.scrollTop > 0 || now - atTopSince < 380) {
+        acc = 0;
+        return;
+      }
+      if (e.deltaY < 0) {
+        acc -= e.deltaY;
+        if (acc > 90) setHomeMode('calm');
+      } else acc = 0;
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      const el = document.activeElement;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el as HTMLElement).isContentEditable)) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      if (homeMode === 'calm' && e.key === 'ArrowDown') {
+        e.preventDefault();
+        setHomeMode('detail');
+      } else if (homeMode === 'detail' && e.key === 'ArrowUp' && scroller.scrollTop <= 0) {
+        e.preventDefault();
+        setHomeMode('calm');
+      }
+    };
+    scroller.addEventListener('scroll', onScroll, { passive: true });
+    scroller.addEventListener('wheel', onWheel, { passive: true });
+    window.addEventListener('keydown', onKey);
+    return () => {
+      scroller.removeEventListener('scroll', onScroll);
+      scroller.removeEventListener('wheel', onWheel);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [homeMode, setHomeMode]);
+
+  return (
+    <div ref={rootRef} className={homeMode === 'calm' ? 'h-full' : undefined}>
+      <LayoutGroup id="home">
+        {homeMode === 'calm' ? <CalmHome m={m} onExpand={() => switchTo('detail')} /> : <DetailHome m={m} />}
+      </LayoutGroup>
+    </div>
   );
 }

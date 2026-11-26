@@ -11,15 +11,17 @@ import {
   Moon,
   Maximize2,
   Plus,
+  ArrowUp,
 } from 'lucide-react';
 import { MOTIFS } from './domain/motifs';
+import { THEME_MOTION } from './theme/motion';
 import { computeTodayStats, computeWeeklyTelemetry } from './domain/telemetry';
 import type { NavView } from './domain/types';
 import { currentWindowLabel, desktopBridge } from './platform/desktop';
 import { hasPendingSave, useSandglassStore } from './store/useSandglassStore';
 import { soundEngine } from './utils/soundEngine';
 import { formatFriendlyDate, formatHoursShort, todayIso } from './utils/date';
-import { MotifIcon } from './components/AmbientEmblem';
+import { MotifIcon } from './components/MotifIcon';
 import { PixelMeter } from './components/PixelMeter';
 import { SandBurstEffect } from './components/SandBurstEffect';
 import { HyperfocusOverlay } from './components/HyperfocusOverlay';
@@ -63,6 +65,7 @@ export default function App() {
     setCmdkOpen,
     openTaskDialog,
     updateSettings,
+    setHomeMode,
   } = useSandglassStore();
 
   const [popoverPreviewOpen, setPopoverPreviewOpen] = useState(false);
@@ -172,6 +175,14 @@ export default function App() {
   }, [isPopoverWindow]);
 
   const motif = MOTIFS[settings.motif];
+
+  // 托盘菜单文字跟随主题（弹窗窗口不负责）
+  useEffect(() => {
+    if (isPopoverWindow || phase !== 'ready') return;
+    void desktopBridge.setTrayLabels(MOTIFS[settings.motif].tray);
+  }, [isPopoverWindow, phase, settings.motif]);
+  const themeMotion = THEME_MOTION[settings.motif];
+  const immersive = view === 'today' && settings.homeMode === 'calm';
   const todayStats = useMemo(
     () => computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours),
     [focusSessions, projects, settings.dailyGoalHours, tasks],
@@ -193,7 +204,7 @@ export default function App() {
         <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{error}</p>
         <button
           onClick={() => void hydrate()}
-          className="rounded-[6px] px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-[var(--radius-md)] px-4 py-2 text-xs font-semibold text-[var(--on-accent)]"
           style={{ background: 'var(--accent)' }}
         >
           重新加载
@@ -215,7 +226,7 @@ export default function App() {
               initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
               exit={{ opacity: 0, y: 12, scale: 0.96 }}
-              className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-[6px] px-4 py-2 text-xs font-semibold"
+              className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-[var(--radius-md)] px-4 py-2 text-xs font-semibold"
               style={{ background: 'var(--bg-chamber)', color: 'var(--ink-on-dark)', boxShadow: 'var(--shadow-float)' }}
             >
               {toast}
@@ -291,10 +302,16 @@ export default function App() {
 
   return (
     <MotionConfig reducedMotion={reducedMotionSetting}>
-      <div className="bg-dot-grid grid h-screen min-h-0 w-full grid-cols-[224px_minmax(0,1fr)] overflow-hidden">
-        {/* ==================== LEFT SIDEBAR ==================== */}
-        <aside
-          className="flex h-screen min-h-0 flex-col overflow-hidden px-3 pb-3.5 pt-3 select-none"
+      <div className="bg-dot-grid relative h-screen min-h-0 w-full overflow-hidden">
+        {/* ==================== LEFT SIDEBAR ====================
+         * 首页意境态时侧栏滑出、主列瞬间占满：共享元素按最终布局计算形变，侧栏只做视觉位移 */}
+        <motion.aside
+          initial={false}
+          animate={immersive ? { x: -232, opacity: 0 } : { x: 0, opacity: 1 }}
+          transition={themeMotion.layout}
+          aria-hidden={immersive}
+          inert={immersive}
+          className="absolute inset-y-0 left-0 z-10 flex h-screen min-h-0 w-[224px] flex-col overflow-hidden px-3 pb-3.5 pt-3 select-none"
           style={{
             background: 'var(--bg-sidebar)',
             borderRight: '1px solid var(--hairline-strong)',
@@ -306,11 +323,7 @@ export default function App() {
             className="mb-3 flex h-8 items-center justify-end pr-1"
           >
             <div className="flex items-center gap-2">
-              <img
-                src="./app-icon.png"
-                alt="Sandglass"
-                className="h-6 w-6 rounded-[5px] object-cover"
-              />
+              <MotifIcon motif={settings.motif} size={16} className="text-[var(--accent)]" />
               <span className="text-[13.5px] font-bold tracking-tight">
                 {motif.name} · {motif.english}
               </span>
@@ -320,7 +333,7 @@ export default function App() {
           {/* ⌘K Search Trigger */}
           <button
             onClick={() => setCmdkOpen(true)}
-            className="px-btn mb-4 flex h-8.5 w-full items-center gap-2 rounded-[6px] px-2.5 text-xs font-medium"
+            className="px-btn mb-4 flex h-8.5 w-full items-center gap-2 rounded-[var(--radius-md)] px-2.5 text-xs font-medium"
             style={{
               background: 'var(--bg-surface)',
               color: 'var(--ink-muted)',
@@ -329,7 +342,7 @@ export default function App() {
             <Search size={14} />
             <span>搜索或命令</span>
             <span
-              className="font-mono-num ml-auto rounded-[4px] px-1.5 py-0.5 text-[11px]"
+              className="font-mono-num ml-auto rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px]"
               style={{ background: 'var(--bg-window)' }}
             >
               ⌘K
@@ -345,7 +358,7 @@ export default function App() {
                   key={item.key}
                   data-nav={item.key}
                   onClick={() => setView(item.key)}
-                  className="relative flex h-9 items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13.5px] font-medium transition-colors"
+                  className="relative flex h-9 items-center gap-2.5 rounded-[var(--radius-md)] px-2.5 text-left text-[13.5px] font-medium transition-colors"
                   style={{
                     color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
                     fontWeight: active ? 600 : 500,
@@ -355,7 +368,7 @@ export default function App() {
                     <motion.span
                       layoutId="sidebar-active-pill"
                       transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
-                      className="absolute inset-0 rounded-[6px]"
+                      className="absolute inset-0 rounded-[var(--radius-md)]"
                       style={{
                         background: 'var(--bg-surface)',
                         border: '1px solid var(--hairline-strong)',
@@ -369,7 +382,7 @@ export default function App() {
                   <span className="relative z-10 flex-1 truncate">{item.label}</span>
                   {item.badge !== undefined && item.badge > 0 && (
                     <span
-                      className="font-mono-num relative z-10 rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
+                      className="font-mono-num relative z-10 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px] font-semibold"
                       style={{
                         background: active ? 'var(--accent-soft)' : 'var(--badge-bg)',
                         color: active ? 'var(--accent-ink)' : 'var(--ink-muted)',
@@ -385,7 +398,7 @@ export default function App() {
 
           {/* Sidebar Bottom: Daily Focus Progress (Segmented Pixel Blocks) */}
           <div
-            className="mt-auto rounded-[8px] p-3"
+            className="mt-auto rounded-[var(--radius-lg)] p-3"
             style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--hairline-strong)',
@@ -416,10 +429,14 @@ export default function App() {
               <span>GRADE {todayStats.grade}</span>
             </div>
           </div>
-        </aside>
+        </motion.aside>
 
         {/* ==================== MAIN WORKSPACE COLUMN ==================== */}
-        <div className="flex h-screen min-h-0 min-w-0 flex-col overflow-hidden">
+        <div
+          className="flex h-screen min-h-0 min-w-0 flex-col overflow-hidden"
+          style={{ marginLeft: immersive ? 0 : 224 }}
+        >
+          {!immersive && (
           <header
             data-tauri-drag-region
             className="flex h-14 shrink-0 items-center justify-between gap-4 px-6"
@@ -445,17 +462,29 @@ export default function App() {
                     themeMode: resolveTheme(settings.themeMode) === 'dark' ? 'light' : 'dark',
                   })
                 }
-                className="px-btn flex h-8 w-8 items-center justify-center rounded-[6px]"
+                className="px-btn flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)]"
                 style={{ background: 'var(--bg-surface)' }}
                 aria-label="切换明暗主题"
               >
                 {resolveTheme(settings.themeMode) === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
               </button>
 
+              {view === 'today' && (
+                <button
+                  onClick={() => setHomeMode('calm')}
+                  className="px-btn flex h-8 items-center gap-1 rounded-[var(--radius-md)] px-3 text-xs font-medium"
+                  style={{ background: 'var(--bg-surface)', color: 'var(--ink-secondary)' }}
+                  title="回到意境态（顶部继续上滚 / ↑）"
+                >
+                  {motif.calmLabel}
+                  <ArrowUp size={13} />
+                </button>
+              )}
+
               {view !== 'today' && (
                 <button
                   onClick={() => setHyperfocusOpen(true)}
-                  className="px-btn flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium"
+                  className="px-btn flex h-8 items-center gap-1.5 rounded-[var(--radius-md)] px-3 text-xs font-medium"
                   style={{ background: 'var(--bg-surface)' }}
                 >
                   <Maximize2 size={13} />
@@ -465,7 +494,7 @@ export default function App() {
 
               <button
                 onClick={() => openTaskDialog()}
-                className="px-btn flex h-8 items-center gap-1 rounded-[6px] px-3 text-xs font-semibold"
+                className="px-btn flex h-8 items-center gap-1 rounded-[var(--radius-md)] px-3 text-xs font-semibold"
                 style={{
                   background: 'var(--bg-surface)',
                   color: 'var(--ink-primary)',
@@ -476,9 +505,10 @@ export default function App() {
               </button>
             </div>
           </header>
+          )}
 
           {/* Active View Canvas */}
-          <main className="flex-1 overflow-y-auto px-6 pb-6 pt-1">
+          <main className={immersive ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-1'}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
                 key={view}
@@ -486,6 +516,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className={immersive ? 'h-full' : undefined}
               >
                 {view === 'today' && <TodayView />}
                 {view === 'telemetry' && <TelemetryView />}
@@ -528,8 +559,8 @@ export default function App() {
       {/* ⌘K Command Palette */}
       <CommandPalette />
 
-      {/* Task Completion Burst Effect */}
-      <SandBurstEffect triggerKey={sandBurstTick} />
+      {/* 完成反馈：首页由主视觉自己播放，其他页用主题化的粒子 */}
+      {view !== 'today' && <SandBurstEffect triggerKey={sandBurstTick} motif={settings.motif} />}
 
       {toastNode}
     </MotionConfig>

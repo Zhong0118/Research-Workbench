@@ -118,7 +118,7 @@ export function CalendarView() {
             <>
               <button
                 onClick={() => setWindowStart(shiftIso(windowStart, -7))}
-                className="px-btn flex h-8 w-8 items-center justify-center rounded-[6px]"
+                className="px-btn flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)]"
                 style={{ background: 'var(--bg-surface)' }}
                 aria-label="向前一周"
               >
@@ -126,14 +126,14 @@ export function CalendarView() {
               </button>
               <button
                 onClick={() => setWindowStart(shiftIso(today, -10))}
-                className="px-btn h-8 rounded-[6px] px-3 text-xs font-semibold"
+                className="px-btn h-8 rounded-[var(--radius-md)] px-3 text-xs font-semibold"
                 style={{ background: 'var(--bg-surface)' }}
               >
                 定位今天
               </button>
               <button
                 onClick={() => setWindowStart(shiftIso(windowStart, 7))}
-                className="px-btn flex h-8 w-8 items-center justify-center rounded-[6px]"
+                className="px-btn flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)]"
                 style={{ background: 'var(--bg-surface)' }}
                 aria-label="向后一周"
               >
@@ -148,13 +148,13 @@ export function CalendarView() {
 
         <div className="flex items-center gap-2">
           {viewMode === 'gantt' && (
-            <div className="flex rounded-[6px] p-0.5 text-xs" style={{ background: 'var(--bg-sidebar)' }}>
+            <div className="flex rounded-[var(--radius-md)] p-0.5 text-xs" style={{ background: 'var(--bg-sidebar)' }}>
               {([28, 42, 56] as const).map((days) => (
                 <button
                   key={days}
                   type="button"
                   onClick={() => setSpanDays(days)}
-                  className="font-mono-num rounded-[4px] px-2.5 py-1 font-semibold"
+                  className="font-mono-num rounded-[var(--radius-sm)] px-2.5 py-1 font-semibold"
                   style={{
                     background: spanDays === days ? 'var(--bg-surface)' : 'transparent',
                     color: spanDays === days ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -166,7 +166,7 @@ export function CalendarView() {
             </div>
           )}
 
-          <div className="relative flex rounded-[6px] p-0.5 text-xs" style={{ background: 'var(--bg-sidebar)' }}>
+          <div className="relative flex rounded-[var(--radius-md)] p-0.5 text-xs" style={{ background: 'var(--bg-sidebar)' }}>
             {(
               [
                 { key: 'gantt', label: '双层甘特时间轴' },
@@ -177,14 +177,14 @@ export function CalendarView() {
                 key={tab.key}
                 type="button"
                 onClick={() => setViewMode(tab.key)}
-                className="relative z-10 rounded-[4px] px-3 py-1 font-semibold"
+                className="relative z-10 rounded-[var(--radius-sm)] px-3 py-1 font-semibold"
                 style={{ color: viewMode === tab.key ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
               >
                 {viewMode === tab.key && (
                   <motion.span
                     layoutId="timeline-mode-pill"
                     transition={{ duration: 0.15 }}
-                    className="absolute inset-0 -z-10 rounded-[4px]"
+                    className="absolute inset-0 -z-10 rounded-[var(--radius-sm)]"
                     style={{ background: 'var(--bg-surface)', boxShadow: 'var(--shadow-card)' }}
                   />
                 )}
@@ -199,7 +199,7 @@ export function CalendarView() {
       {viewMode === 'gantt' ? (
         <>
           <div
-            className="overflow-x-auto rounded-[8px]"
+            className="overflow-x-auto rounded-[var(--radius-lg)]"
             style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--hairline-strong)',
@@ -274,7 +274,7 @@ export function CalendarView() {
                               {isExpanded ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                             </button>
                             <span
-                              className="h-2 w-2 shrink-0 rounded-[2px]"
+                              className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]"
                               style={{ background: p.color }}
                             />
                             <button
@@ -318,7 +318,7 @@ export function CalendarView() {
                           <div className="relative h-5 w-full">
                             {projBar && (
                               <div
-                                className="absolute top-0.5 flex h-4 items-center overflow-hidden rounded-[4px]"
+                                className="absolute top-0.5 flex h-4 items-center overflow-hidden rounded-[var(--radius-sm)]"
                                 style={{
                                   left: `${projBar.leftPct}%`,
                                   width: `${projBar.widthPct}%`,
@@ -350,7 +350,7 @@ export function CalendarView() {
                               <span
                                 key={cell.date}
                                 title={`${p.title} · ${cell.date} · 专注 ${cell.minutes}m / 完成 ${cell.completed} 项`}
-                                className="block h-2 rounded-[1.5px]"
+                                className="block h-2 rounded-[var(--radius-dot)]"
                                 style={{ background: `var(--heat-${cell.level})` }}
                               />
                             ))}
@@ -399,7 +399,7 @@ export function CalendarView() {
                                 {ms.summary && (
                                   <span
                                     title="已写阶段性总结"
-                                    className="h-1.5 w-1.5 shrink-0 rounded-[1px]"
+                                    className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]"
                                     style={{ background: 'var(--success)' }}
                                   />
                                 )}
@@ -422,7 +422,7 @@ export function CalendarView() {
                                 )}
                                 {bar && (
                                   <div
-                                    className="absolute top-0.5 flex h-5 items-center overflow-hidden rounded-[4px] px-2 text-[11px] font-semibold"
+                                    className="absolute top-0.5 flex h-5 items-center overflow-hidden rounded-[var(--radius-sm)] px-2 text-[11px] font-semibold"
                                     style={{
                                       left: `${bar.leftPct}%`,
                                       width: `${bar.widthPct}%`,
@@ -464,7 +464,7 @@ export function CalendarView() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 6 }}
                 transition={{ duration: 0.16 }}
-                className="rounded-[8px] p-5"
+                className="rounded-[var(--radius-lg)] p-5"
                 style={{
                   background: 'var(--bg-surface)',
                   border: '1px solid var(--hairline-strong)',
@@ -474,7 +474,7 @@ export function CalendarView() {
                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className="h-2.5 w-2.5 rounded-[2px]"
+                      className="h-2.5 w-2.5 rounded-[var(--radius-dot)]"
                       style={{ background: inspectedProject.color }}
                     />
                     <strong className="text-sm font-bold">
@@ -493,7 +493,7 @@ export function CalendarView() {
                             .openLocalPath(inspectedProject.localPaths[0].path)
                             .then((r) => showToast(r.message))
                         }
-                        className="flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+                        className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
                         style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
                       >
                         <FolderOpen size={12} />
@@ -508,7 +508,7 @@ export function CalendarView() {
                           defaultMilestoneId: inspectedMilestone.id,
                         })
                       }
-                      className="flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+                      className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
                       style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
                     >
                       <Plus size={12} />
@@ -517,7 +517,7 @@ export function CalendarView() {
                     <button
                       type="button"
                       onClick={() => void handleCopyStageReport()}
-                      className="flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-xs font-semibold"
+                      className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-semibold"
                       style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
                     >
                       <Copy size={11} />
@@ -529,7 +529,7 @@ export function CalendarView() {
                         setSelectedProjectId(inspectedProject.id);
                         setView('projects');
                       }}
-                      className="flex h-7 items-center gap-1 rounded-[5px] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+                      className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
                       style={{ color: 'var(--ink-secondary)' }}
                     >
                       进入工作台
@@ -548,15 +548,15 @@ export function CalendarView() {
                       {tasks
                         .filter((t) => t.milestoneId === inspectedMilestone.id)
                         .map((t) => (
-                          <div key={t.id} className="flex items-center gap-2 rounded-[5px] px-2 py-1 hover:bg-[var(--bg-hover)]">
+                          <div key={t.id} className="flex items-center gap-2 rounded-[var(--radius-sm)] px-2 py-1 hover:bg-[var(--bg-hover)]">
                             <button
                               type="button"
                               onClick={() => void toggleTaskDone(t.id)}
-                              className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[3px] border"
+                              className="flex h-3.5 w-3.5 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border"
                               style={{
                                 borderColor: t.done ? 'var(--accent)' : 'var(--hairline-strong)',
                                 background: t.done ? 'var(--accent)' : 'transparent',
-                                color: '#FFFFFF',
+                                color: 'var(--on-accent)',
                               }}
                             >
                               {t.done && <Check size={9} strokeWidth={3} />}
@@ -585,14 +585,14 @@ export function CalendarView() {
                         .map((d) => (
                           <div
                             key={d.id}
-                            className="flex items-center justify-between gap-2 rounded-[5px] px-2.5 py-1.5 text-xs"
+                            className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs"
                             style={{ background: 'var(--bg-window)' }}
                           >
                             <span className="truncate font-medium">{d.title}</span>
                             <button
                               type="button"
                               onClick={() => void cycleDeliverableStatus(inspectedProject.id, d.id)}
-                              className="shrink-0 rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
+                              className="shrink-0 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px] font-semibold"
                               style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
                             >
                               {DELIVERABLE_STATUS_LABEL[d.status]}
@@ -616,7 +616,7 @@ export function CalendarView() {
                       }
                       rows={3}
                       placeholder="写下本阶段验收情况、实验结论或卡点…"
-                      className="w-full rounded-[6px] p-2.5 text-xs leading-relaxed outline-none"
+                      className="w-full rounded-[var(--radius-md)] p-2.5 text-xs leading-relaxed outline-none"
                       style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
                     />
                   </div>
@@ -628,7 +628,7 @@ export function CalendarView() {
       ) : (
         /* ==================== VIEW 2: LIGHTWEIGHT 7-DAY SCHEDULE ==================== */
         <div
-          className="grid grid-cols-1 gap-3 rounded-[8px] p-4 md:grid-cols-7"
+          className="grid grid-cols-1 gap-3 rounded-[var(--radius-lg)] p-4 md:grid-cols-7"
           style={{
             background: 'var(--bg-surface)',
             border: '1px solid var(--hairline-strong)',
@@ -643,7 +643,7 @@ export function CalendarView() {
             return (
               <div
                 key={date}
-                className="flex min-h-[360px] flex-col gap-2 rounded-[6px] p-2.5"
+                className="flex min-h-[360px] flex-col gap-2 rounded-[var(--radius-md)] p-2.5"
                 style={{
                   background: isToday ? 'var(--accent-soft)' : 'var(--bg-window)',
                 }}
@@ -660,12 +660,12 @@ export function CalendarView() {
                         key={t.id}
                         type="button"
                         onClick={() => openTaskDialog({ taskId: t.id })}
-                        className="rounded-[5px] p-2 text-left text-xs"
+                        className="rounded-[var(--radius-sm)] p-2 text-left text-xs"
                         style={{ background: 'var(--bg-surface)', boxShadow: 'var(--shadow-card)' }}
                       >
                         <div className="mb-0.5 flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                           <span
-                            className="h-1.5 w-1.5 rounded-[1px]"
+                            className="h-1.5 w-1.5 rounded-[var(--radius-dot)]"
                             style={{ background: p?.color ?? 'var(--accent)' }}
                           />
                           <span className="font-mono-num">{t.scheduledStart ?? '全天'}</span>
@@ -680,7 +680,7 @@ export function CalendarView() {
                 <button
                   type="button"
                   onClick={() => openTaskDialog({ defaultScheduledDate: date })}
-                  className="rounded-[4px] py-1 text-center text-[11px] font-medium hover:bg-[var(--bg-surface)]"
+                  className="rounded-[var(--radius-sm)] py-1 text-center text-[11px] font-medium hover:bg-[var(--bg-surface)]"
                   style={{ color: 'var(--ink-muted)' }}
                 >
                   + 排期

@@ -28,11 +28,10 @@ body.popover-mode {
   background: transparent;
 }
 
-/* Subtle architectural dot-matrix canvas grid */
+/* 主题底纹：流沙纸纹点阵 / 潮汐海面光晕 / 星轨坐标网格 */
 .bg-dot-grid {
-  background-color: var(--bg-window);
-  background-image: radial-gradient(var(--dot-color) 1px, transparent 1px);
-  background-size: 16px 16px;
+  background: var(--ground), var(--bg-window);
+  background-attachment: fixed;
 }
 
 .bg-dot-surface {
@@ -58,7 +57,8 @@ body.popover-mode {
 }
 
 .px-btn-primary {
-  border: 1px solid rgba(0, 0, 0, 0.14);
+  color: var(--on-accent);
+  border: 1px solid rgba(0, 0, 0, 0.1);
   box-shadow: var(--shadow-btn);
   transition: transform 75ms steps(2), box-shadow 75ms steps(2), filter 120ms ease;
 }
@@ -157,13 +157,13 @@ button {
   font-size: 0.88em;
   background: var(--badge-bg);
   padding: 0.12rem 0.35rem;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
 }
 .sg-prose pre {
   background: var(--bg-window);
   border: 1px solid var(--hairline);
   padding: 0.85rem 1rem;
-  border-radius: 6px;
+  border-radius: var(--radius-md);
   overflow-x: auto;
   margin: 0.6rem 0;
 }
@@ -193,4 +193,71 @@ button {
   border-bottom: 1px solid var(--hairline);
   padding: 6px 10px;
   text-align: left;
+}
+
+/* ============================================================
+ * 表面层级（DESIGN.md）：每页只有一个 L1 主操作区
+ *   L0 画布：不加卡片，直接放在 bg-dot-grid 上
+ *   L1 主操作区：.sg-l1
+ *   L2 次级信息：.sg-l2（无边框，靠 .sg-row 细线分组）
+ *   L3 低频辅助：折叠区 / 文字链接 .sg-link
+ * ============================================================ */
+.sg-l1 {
+  background: var(--bg-surface);
+  border: 1px solid var(--hairline-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-card);
+}
+html[data-motif='meridian'] .sg-l1 {
+  background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
+}
+.sg-l2 {
+  background: transparent;
+}
+.sg-row {
+  border-bottom: 1px solid var(--hairline);
+}
+.sg-row:last-child {
+  border-bottom: 0;
+}
+.sg-label {
+  font-family: var(--label-font);
+  font-size: 11px;
+  letter-spacing: var(--label-track);
+  text-transform: var(--label-case);
+  color: var(--ink-muted);
+}
+.sg-kicker {
+  font-family: var(--font-display);
+  letter-spacing: var(--kicker-track);
+  color: var(--ink-muted);
+}
+.sg-display {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+}
+.sg-section-title {
+  font-family: var(--font-display);
+  font-weight: var(--display-weight);
+  font-size: 14px;
+  color: var(--ink-primary);
+}
+.sg-link {
+  color: var(--accent-ink);
+  font-size: 12px;
+}
+.sg-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.sg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
+  padding: 1px 7px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  white-space: nowrap;
 }

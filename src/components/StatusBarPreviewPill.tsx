@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { buildElasticStatusBarText, computeTodayStats } from '../domain/telemetry';
 import { useTimerClock } from '../hooks/useTimerClock';
 import { useSandglassStore } from '../store/useSandglassStore';
-import { MotifIcon } from './AmbientEmblem';
+import { MotifIcon } from './MotifIcon';
 
 /** 窗口内的状态栏预览：文字与 Rust 端状态栏同构（含暂停标记） */
 export function StatusBarPreviewPill({
@@ -35,10 +35,10 @@ export function StatusBarPreviewPill({
     <button
       onClick={onClick}
       title="预览 macOS 状态栏下拉面板"
-      className="px-btn font-mono-num hidden h-8 items-center gap-2 rounded-[6px] px-2.5 text-xs font-medium md:inline-flex"
+      className="px-btn font-mono-num hidden h-8 items-center gap-2 rounded-[var(--radius-md)] px-2.5 text-xs font-medium md:inline-flex"
       style={{
         background: active ? 'var(--accent)' : 'var(--bg-surface)',
-        color: active ? '#FFFFFF' : 'var(--accent-ink)',
+        color: active ? 'var(--on-accent)' : 'var(--accent-ink)',
       }}
     >
       <MotifIcon motif={settings.motif} size={13} />

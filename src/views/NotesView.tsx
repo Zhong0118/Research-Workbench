@@ -53,7 +53,7 @@ export function NotesView() {
     >
       {/* Left Note Index */}
       <aside
-        className="flex min-h-0 flex-col rounded-[8px] p-4"
+        className="flex min-h-0 flex-col rounded-[var(--radius-lg)] p-4"
         style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
       >
         <div className="mb-3 flex items-center justify-between gap-2">
@@ -61,7 +61,7 @@ export function NotesView() {
             aria-label="按笔记模板筛选"
             value={filter}
             onChange={(e) => setFilter(e.target.value as 'all' | NoteTemplate)}
-            className="rounded-lg px-2.5 py-1.5 text-xs font-semibold outline-none"
+            className="rounded-[var(--radius-lg)] px-2.5 py-1.5 text-xs font-semibold outline-none"
             style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
           >
             <option value="all">全部笔记 ({notes.length})</option>
@@ -74,7 +74,7 @@ export function NotesView() {
             <motion.button
               whileTap={{ scale: 0.95 }}
               onClick={() => setCreateMenuOpen((v) => !v)}
-              className="flex h-8 items-center gap-1 rounded-lg px-2.5 text-xs font-semibold text-white"
+              className="flex h-8 items-center gap-1 rounded-[var(--radius-lg)] px-2.5 text-xs font-semibold text-[var(--on-accent)]"
               style={{ background: 'var(--accent)' }}
             >
               <Plus size={13} />
@@ -87,7 +87,7 @@ export function NotesView() {
                   initial={{ opacity: 0, y: -4, scale: 0.96 }}
                   animate={{ opacity: 1, y: 0, scale: 1 }}
                   exit={{ opacity: 0, y: -4, scale: 0.96 }}
-                  className="absolute right-0 top-9 z-30 w-36 rounded-xl p-1"
+                  className="absolute right-0 top-9 z-30 w-36 rounded-[var(--radius-xl)] p-1"
                   style={{
                     background: 'var(--bg-surface)',
                     border: '1px solid var(--hairline-strong)',
@@ -98,7 +98,7 @@ export function NotesView() {
                     <button
                       key={t.key}
                       onClick={() => void handleCreate(t.key)}
-                      className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
+                      className="flex w-full items-center gap-2 rounded-[var(--radius-lg)] px-2.5 py-2 text-left text-xs font-medium hover:bg-[var(--bg-hover)]"
                     >
                       <span style={{ color: 'var(--accent-ink)' }}>{t.icon}</span>
                       {NOTE_TEMPLATE_LABEL[t.key]}
@@ -117,7 +117,7 @@ export function NotesView() {
               <button
                 key={n.id}
                 onClick={() => setSelectedId(n.id)}
-                className="rounded-xl px-3 py-2.5 text-left transition-colors"
+                className="rounded-[var(--radius-xl)] px-3 py-2.5 text-left transition-colors"
                 style={{
                   background: isSel ? 'var(--accent-soft)' : 'transparent',
                 }}
@@ -139,7 +139,7 @@ export function NotesView() {
 
       {/* Right Editor / Preview Canvas */}
       <div
-        className="flex flex-col rounded-[8px] p-5"
+        className="flex flex-col rounded-[var(--radius-lg)] p-5"
         style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
       >
         {!activeNote ? (
@@ -163,7 +163,7 @@ export function NotesView() {
                   onChange={(e) =>
                     void updateNote(activeNote.id, { projectId: e.target.value || null })
                   }
-                  className="rounded-lg px-2.5 py-1 text-xs font-medium outline-none"
+                  className="rounded-[var(--radius-lg)] px-2.5 py-1 text-xs font-medium outline-none"
                   style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
                 >
                   <option value="">不关联项目</option>
@@ -172,12 +172,12 @@ export function NotesView() {
                   ))}
                 </select>
 
-                <div className="flex rounded-lg p-0.5 text-xs" style={{ background: 'var(--bg-window)' }}>
+                <div className="flex rounded-[var(--radius-lg)] p-0.5 text-xs" style={{ background: 'var(--bg-window)' }}>
                   {(['edit', 'split', 'preview'] as const).map((m) => (
                     <button
                       key={m}
                       onClick={() => setEditorMode(m)}
-                      className="rounded-md px-2 py-1 font-semibold"
+                      className="rounded-[var(--radius-md)] px-2 py-1 font-semibold"
                       style={{
                         background: editorMode === m ? 'var(--bg-surface)' : 'transparent',
                         color: editorMode === m ? 'var(--ink-primary)' : 'var(--ink-muted)',
@@ -190,7 +190,7 @@ export function NotesView() {
 
                 <button
                   onClick={() => void deleteNote(activeNote.id)}
-                  className="rounded-lg p-1.5 hover:bg-[var(--danger-soft)]"
+                  className="rounded-[var(--radius-lg)] p-1.5 hover:bg-[var(--danger-soft)]"
                   style={{ color: 'var(--danger)' }}
                   aria-label="删除笔记"
                 >
@@ -202,7 +202,7 @@ export function NotesView() {
             {/* Optional Literature Metadata Strip */}
             {activeNote.template === 'literature' && activeNote.literature && (
               <div
-                className="mb-3 grid grid-cols-1 gap-2 rounded-xl p-3 text-xs md:grid-cols-4"
+                className="mb-3 grid grid-cols-1 gap-2 rounded-[var(--radius-xl)] p-3 text-xs md:grid-cols-4"
                 style={{ background: 'var(--bg-window)' }}
               >
                 <input
@@ -213,7 +213,7 @@ export function NotesView() {
                     })
                   }
                   placeholder="作者"
-                  className="rounded-lg px-2 py-1 outline-none"
+                  className="rounded-[var(--radius-lg)] px-2 py-1 outline-none"
                   style={{ background: 'var(--bg-surface)' }}
                 />
                 <input
@@ -224,7 +224,7 @@ export function NotesView() {
                     })
                   }
                   placeholder="DOI (10.xxxx/...)"
-                  className="rounded-lg px-2 py-1 outline-none"
+                  className="rounded-[var(--radius-lg)] px-2 py-1 outline-none"
                   style={{ background: 'var(--bg-surface)' }}
                 />
                 <div className="flex items-center gap-1">
@@ -236,13 +236,13 @@ export function NotesView() {
                       })
                     }
                     placeholder="https://arxiv.org/..."
-                    className="flex-1 rounded-lg px-2 py-1 outline-none"
+                    className="flex-1 rounded-[var(--radius-lg)] px-2 py-1 outline-none"
                     style={{ background: 'var(--bg-surface)' }}
                   />
                   {activeNote.literature.url && (
                     <button
                       onClick={() => void desktopBridge.openExternal(activeNote.literature!.url)}
-                      className="rounded-lg p-1.5"
+                      className="rounded-[var(--radius-lg)] p-1.5"
                       style={{ color: 'var(--accent-ink)' }}
                       title="在浏览器打开链接"
                     >
@@ -260,7 +260,7 @@ export function NotesView() {
                       },
                     })
                   }
-                  className="rounded-lg px-2 py-1 font-semibold outline-none"
+                  className="rounded-[var(--radius-lg)] px-2 py-1 font-semibold outline-none"
                   style={{ background: 'var(--bg-surface)' }}
                 >
                   {(Object.keys(READING_STATUS_LABEL) as ReadingStatus[]).map((st) => (
@@ -277,13 +277,13 @@ export function NotesView() {
                   value={activeNote.content}
                   onChange={(e) => void updateNote(activeNote.id, { content: e.target.value })}
                   placeholder="支持完整 GFM Markdown 语法：标题、表格、代码块、清单与引用…"
-                  className="h-full min-h-[400px] w-full resize-none rounded-xl p-3.5 font-mono text-[13px] leading-relaxed outline-none"
+                  className="h-full min-h-[400px] w-full resize-none rounded-[var(--radius-xl)] p-3.5 font-mono text-[13px] leading-relaxed outline-none"
                   style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
                 />
               )}
               {editorMode !== 'edit' && (
                 <div
-                  className="sg-prose h-full min-h-[400px] overflow-y-auto rounded-xl p-4 text-sm"
+                  className="sg-prose h-full min-h-[400px] overflow-y-auto rounded-[var(--radius-xl)] p-4 text-sm"
                   style={{ background: 'var(--bg-elevated)' }}
                 >
                   <ReactMarkdown

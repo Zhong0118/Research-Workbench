@@ -255,7 +255,7 @@ export function CommandPalette() {
             exit={{ opacity: 0, scale: 0.97, y: -6 }}
             transition={{ type: 'spring', stiffness: 440, damping: 32 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg overflow-hidden rounded-[10px]"
+            className="w-full max-w-lg overflow-hidden rounded-[var(--radius-xl)]"
             style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--hairline-strong)',
@@ -281,7 +281,7 @@ export function CommandPalette() {
                 style={{ color: 'var(--ink-primary)' }}
               />
               <span
-                className="rounded-md px-1.5 py-0.5 text-[11px] font-medium"
+                className="rounded-[var(--radius-md)] px-1.5 py-0.5 text-[11px] font-medium"
                 style={{ background: 'var(--bg-window)', color: 'var(--ink-muted)' }}
               >
                 ESC
@@ -298,7 +298,7 @@ export function CommandPalette() {
                   <button
                     key={item.id}
                     onClick={item.run}
-                    className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--bg-hover)]"
+                    className="flex w-full items-center gap-3 rounded-[var(--radius-xl)] px-3 py-2.5 text-left text-sm transition-colors hover:bg-[var(--bg-hover)]"
                   >
                     <span style={{ color: 'var(--accent-ink)' }}>{item.icon}</span>
                     <span className="flex-1 truncate font-medium" style={{ color: 'var(--ink-primary)' }}>
@@ -310,7 +310,7 @@ export function CommandPalette() {
                       </span>
                     )}
                     <span
-                      className="rounded-md px-2 py-0.5 text-[11px]"
+                      className="rounded-[var(--radius-md)] px-2 py-0.5 text-[11px]"
                       style={{ background: 'var(--badge-bg)', color: 'var(--ink-muted)' }}
                     >
                       {item.group}

@@ -52,7 +52,7 @@ export function Dialog({ open, onClose, size = 'md', ariaLabel, children }: Dial
             exit={{ opacity: 0, scale: 0.98, y: 4 }}
             transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className={`flex max-h-[86vh] w-full flex-col overflow-hidden rounded-[10px] ${SIZE_CLASS[size]}`}
+            className={`flex max-h-[86vh] w-full flex-col overflow-hidden rounded-[var(--radius-xl)] ${SIZE_CLASS[size]}`}
             style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--hairline-strong)',

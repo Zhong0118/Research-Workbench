@@ -1,44 +1,48 @@
 import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { Check, Pause, Play, Volume2, VolumeX, X, AlertCircle } from 'lucide-react';
-import { computeTodayStats } from '../domain/telemetry';
+import { AlertCircle, Check, Pause, Play, Square, Volume2, VolumeX, X } from 'lucide-react';
+import { MOTIFS } from '../domain/motifs';
 import type { SoundMode } from '../domain/types';
 import { useSandglassStore } from '../store/useSandglassStore';
-import { formatHoursShort, formatTimerMMSS } from '../utils/date';
-import { AmbientEmblem } from './AmbientEmblem';
+import { formatTimerMMSS } from '../utils/date';
 import { useTimerClock } from '../hooks/useTimerClock';
+import { useHeroData } from '../hooks/useHeroData';
+import { CLOCK_ROUND, THEME_MOTION } from '../theme/motion';
+import { HeroScene } from './hero/HeroScene';
 import { PixelClock } from './PixelClock';
 
-const DISTRACTION_PRESETS = ['切微信回消息', '查资料走神', '排查环境依赖', '临时打断'];
+const DISTRACTION_PRESETS = ['回消息', '查资料走神', '环境问题', '临时打断'];
 const SOUND_OPTIONS: Array<{ key: SoundMode; label: string }> = [
   { key: 'off', label: '静音' },
-  { key: 'sand', label: '细沙声' },
-  { key: 'rain', label: '轻雨声' },
-  { key: 'deep', label: '低频白噪' },
+  { key: 'sand', label: '细沙' },
+  { key: 'rain', label: '轻雨' },
+  { key: 'deep', label: '低频' },
 ];
 
+/**
+ * 全屏专注：主题暗室 + 主视觉 + 计时 + 一个主操作。
+ * 次要操作（结束保存、白噪音、记分心）收在底部，悬停或键盘聚焦时才完全显现。
+ */
 export function HyperfocusOverlay() {
-  const {
-    hyperfocusOpen,
-    setHyperfocusOpen,
-    tasks,
-    projects,
-    focusSessions,
-    settings,
-    sandBurstTick,
-    toggleFocusRunning,
-    finishFocusSession,
-    logDistraction,
-    setSoundMode,
-  } = useSandglassStore();
+  const hyperfocusOpen = useSandglassStore((s) => s.hyperfocusOpen);
+  const setHyperfocusOpen = useSandglassStore((s) => s.setHyperfocusOpen);
+  const tasks = useSandglassStore((s) => s.tasks);
+  const projects = useSandglassStore((s) => s.projects);
+  const settings = useSandglassStore((s) => s.settings);
+  const sandBurstTick = useSandglassStore((s) => s.sandBurstTick);
+  const toggleFocusRunning = useSandglassStore((s) => s.toggleFocusRunning);
+  const finishFocusSession = useSandglassStore((s) => s.finishFocusSession);
+  const logDistraction = useSandglassStore((s) => s.logDistraction);
+  const setSoundMode = useSandglassStore((s) => s.setSoundMode);
 
-  const { timer, displaySeconds: displaySec, active, progress } = useTimerClock();
+  const { timer, displaySeconds, elapsedSeconds, active } = useTimerClock();
+  const hero = useHeroData(active ? elapsedSeconds : 0);
+  const copy = MOTIFS[settings.motif];
+  const tm = THEME_MOTION[settings.motif];
   const focusTask = timer.taskId ? tasks.find((t) => t.id === timer.taskId) ?? null : null;
-  const todayStats = computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours);
+  const focusProject = focusTask?.projectId ? projects.find((p) => p.id === focusTask.projectId) ?? null : null;
 
-  const emblemProgress = Math.min(0.95, Math.max(0.1, timer.mode === 'stopwatch' ? 0.2 + progress : progress));
-
-  // Esc 退出全屏，Space 开始 / 暂停（输入框内不拦截）
+  // Esc 退出，Space 开始 / 暂停（输入框内不拦截）
   useEffect(() => {
     if (!hyperfocusOpen) return;
     const onKeyDown = (e: KeyboardEvent) => {
@@ -47,7 +51,7 @@ export function HyperfocusOverlay() {
       if (e.key === 'Escape') {
         e.preventDefault();
         setHyperfocusOpen(false);
-      } else if (e.key === ' ' || e.code === 'Space') {
+      } else if ((e.key === ' ' || e.code === 'Space') && el?.tagName !== 'BUTTON') {
         e.preventDefault();
         void toggleFocusRunning();
       }
@@ -56,146 +60,154 @@ export function HyperfocusOverlay() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [hyperfocusOpen, setHyperfocusOpen, toggleFocusRunning]);
 
+  const quietBtn =
+    'rounded-[var(--radius-sm)] px-2.5 py-1 text-xs transition-colors hover:bg-white/10 focus-visible:bg-white/10';
+
   return (
     <AnimatePresence>
       {hyperfocusOpen && (
         <motion.div
-          key="hyperfocus-backdrop"
+          key="hyperfocus"
+          role="dialog"
+          aria-modal="true"
+          aria-label="全屏专注"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          transition={{ duration: 0.2 }}
-          className="fixed inset-0 z-50 flex items-center justify-center p-6"
-          style={{
-            backgroundColor: '#0A0E17',
-            backgroundImage: 'radial-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px)',
-            backgroundSize: '18px 18px',
-            color: '#F8FAFC',
-          }}
+          transition={{ duration: 0.24 }}
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center px-6"
+          style={{ background: 'var(--bg-chamber)', color: 'var(--ink-on-dark)' }}
         >
           <button
             onClick={() => setHyperfocusOpen(false)}
-            className="absolute right-7 top-7 flex h-9 w-9 items-center justify-center rounded-[6px] border border-white/15 text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
-            aria-label="退出全屏专注"
+            className="absolute right-6 top-6 flex h-9 w-9 items-center justify-center rounded-[var(--radius-btn)] transition-colors hover:bg-white/10"
+            style={{ color: 'var(--ink-on-dark-muted)' }}
+            aria-label="退出全屏专注（Esc）"
           >
             <X size={18} />
           </button>
 
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 12 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.97, y: 8 }}
-            transition={{ duration: 0.2 }}
+            variants={tm.container}
+            initial="hidden"
+            animate="show"
             className="flex w-full max-w-2xl flex-col items-center text-center"
           >
-            <div className="mb-5 rounded-[8px] border border-white/12 bg-white/[0.03] p-4">
-              <AmbientEmblem
+            <motion.div variants={tm.item} style={{ width: 'clamp(180px, 38vh, 320px)', height: 'clamp(180px, 38vh, 320px)' }}>
+              <HeroScene
                 motif={settings.motif}
-                progress={emblemProgress}
+                appearance="dark"
+                progress={hero.progress}
                 running={timer.running}
                 burstTick={sandBurstTick}
-                size={112}
-                surface="dark"
+                satellites={hero.satellites}
                 reducedMotion={settings.motion === 'reduce'}
+                persistKey="chamber"
+                className="h-full w-full"
+                label={`${copy.name}主视觉`}
               />
-            </div>
+            </motion.div>
 
-            <div className="font-mono-num mb-4 flex items-center gap-2 text-xs font-medium tracking-wide text-blue-300">
-              <span className="h-2 w-2 rounded-[2px] bg-blue-400" />
-              <span>
-                {timer.running ? 'FOCUS RUNNING' : 'FOCUS READY'}
-                {todayStats.nextEvent
-                  ? ` · 距 ${todayStats.nextEvent.task.scheduledStart} 还有 ${formatHoursShort(Math.max(0, todayStats.nextEvent.minutesUntil))}`
-                  : ''}
-              </span>
-            </div>
+            <motion.p variants={tm.item} className="sg-kicker mt-2 text-[13px]" style={{ color: 'var(--ink-on-dark-muted)' }}>
+              {copy.chamberKicker}
+            </motion.p>
 
-            <div className="my-2">
+            <motion.div variants={tm.item} className="mt-5">
               <PixelClock
-                value={formatTimerMMSS(displaySec)}
+                value={formatTimerMMSS(displaySeconds)}
                 dotSize={9}
-                gap={2.5}
-                activeColor="#F8FAFC"
-                colonColor="#60A5FA"
-                inactiveColor="rgba(148, 163, 184, 0.14)"
+                gap={2.6}
+                activeColor="var(--ink-on-dark)"
+                colonColor="var(--ink-on-dark-accent)"
+                inactiveColor="rgba(255, 255, 255, 0.06)"
                 running={timer.running}
+                round={CLOCK_ROUND[settings.motif]}
               />
-            </div>
+            </motion.div>
 
-            <h2 className="mt-5 max-w-xl text-lg font-semibold text-slate-100">
-              {focusTask ? focusTask.title : '自由专注时段'}
-            </h2>
+            <motion.h2 variants={tm.item} className="sg-display mt-5 max-w-xl text-lg">
+              {focusTask ? focusTask.title : '自由专注'}
+            </motion.h2>
+            {focusProject && (
+              <motion.p variants={tm.item} className="mt-1 text-xs" style={{ color: 'var(--ink-on-dark-muted)' }}>
+                {focusProject.title}
+              </motion.p>
+            )}
 
-            {/* Primary Action Row */}
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
+            <motion.div variants={tm.item} className="mt-7 flex items-center gap-2">
               <button
                 onClick={() => void toggleFocusRunning()}
-                className="flex h-10 items-center gap-2 rounded-[6px] border border-white/15 bg-white/10 px-5 text-sm font-semibold text-white transition-transform hover:bg-white/16 active:translate-y-[1px]"
+                className="px-btn-primary flex h-11 items-center gap-2 rounded-[var(--radius-btn)] px-6 text-sm font-semibold"
+                style={{ background: 'var(--accent)' }}
               >
                 {timer.running ? <Pause size={15} /> : <Play size={15} />}
-                {timer.running ? '暂停计时' : active ? '继续计时' : '开始计时'}
+                {timer.running ? '暂停' : active ? '继续' : '开始专注'}
               </button>
+              {focusTask && (
+                <button
+                  onClick={() => {
+                    void finishFocusSession(true);
+                    setHyperfocusOpen(false);
+                  }}
+                  className="flex h-11 items-center gap-1.5 rounded-[var(--radius-btn)] px-4 text-sm font-medium transition-colors hover:bg-white/10"
+                  style={{ color: 'var(--ink-on-dark)' }}
+                >
+                  <Check size={15} />
+                  完成任务
+                </button>
+              )}
+            </motion.div>
+          </motion.div>
 
-              <button
-                onClick={() => {
-                  void finishFocusSession(true);
-                  setHyperfocusOpen(false);
-                }}
-                className="px-btn-primary flex h-10 items-center gap-2 rounded-[6px] bg-blue-600 px-6 text-sm font-semibold text-white hover:bg-blue-700"
-              >
-                <Check size={15} />
-                完成任务
-              </button>
+          {/* 次要操作：默认弱化，悬停 / 聚焦时显现 */}
+          <div
+            className="absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 px-6 pb-7 pt-10 opacity-35 transition-opacity duration-300 hover:opacity-100 focus-within:opacity-100"
+            style={{ color: 'var(--ink-on-dark-muted)' }}
+          >
+            <button
+              disabled={!active}
+              onClick={() => {
+                void finishFocusSession(false);
+                setHyperfocusOpen(false);
+              }}
+              className={`${quietBtn} flex items-center gap-1.5 disabled:opacity-40`}
+            >
+              <Square size={11} />
+              结束并保存时长
+            </button>
 
-              <button
-                onClick={() => {
-                  void finishFocusSession(false);
-                  setHyperfocusOpen(false);
-                }}
-                className="flex h-10 items-center gap-2 rounded-[6px] border border-white/12 bg-white/5 px-4 text-sm font-medium text-slate-200 hover:bg-white/12"
-              >
-                结束并保存时长
-              </button>
-            </div>
-
-            {/* Ambient Sound Synthesizer Bar */}
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-1.5 rounded-[8px] border border-white/10 bg-white/[0.04] px-3.5 py-2">
-              <span className="mr-1.5 flex items-center gap-1.5 text-xs font-medium text-slate-300">
-                {settings.soundMode === 'off' ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                白噪音
-              </span>
+            <div className="flex items-center gap-0.5">
+              {settings.soundMode === 'off' ? <VolumeX size={13} className="mr-1" /> : <Volume2 size={13} className="mr-1" />}
               {SOUND_OPTIONS.map((opt) => (
                 <button
                   key={opt.key}
                   onClick={() => void setSoundMode(opt.key)}
-                  className={`rounded-[5px] px-2.5 py-1 text-xs font-semibold transition-colors ${
-                    settings.soundMode === opt.key
-                      ? 'bg-blue-600 text-white'
-                      : 'text-slate-300 hover:bg-white/10'
-                  }`}
+                  className={quietBtn}
+                  style={settings.soundMode === opt.key ? { color: 'var(--ink-on-dark)', background: 'rgba(255,255,255,0.1)' } : undefined}
+                  aria-pressed={settings.soundMode === opt.key}
                 >
                   {opt.label}
                 </button>
               ))}
             </div>
 
-            {/* Quick Distraction Logger */}
-            <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
-              <span className="font-mono-num flex items-center gap-1 text-xs text-slate-400">
+            <div className="flex items-center gap-0.5">
+              <span className="font-mono-num mr-1 flex items-center gap-1 text-xs">
                 <AlertCircle size={13} />
-                分心 ({timer.distractions})
+                分心 {timer.distractions}
               </span>
               {DISTRACTION_PRESETS.map((reason) => (
                 <button
                   key={reason}
-                  onClick={() => logDistraction(reason)}
-                  className="rounded-[5px] border border-white/10 bg-white/[0.05] px-2.5 py-1 text-xs text-slate-200 hover:bg-white/12 active:translate-y-[1px]"
+                  disabled={!active}
+                  onClick={() => void logDistraction(reason)}
+                  className={`${quietBtn} disabled:opacity-40`}
                 >
                   + {reason}
                 </button>
               ))}
             </div>
-          </motion.div>
+          </div>
         </motion.div>
       )}
     </AnimatePresence>

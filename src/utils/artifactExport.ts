@@ -9,6 +9,7 @@ import {
   type Task,
 } from '../domain/types';
 import { formatHoursShort, formatTimeHHMM, todayIso } from './date';
+import { resolveCssColor } from '../domain/projectColors';
 
 export function buildProjectPhaseReportMarkdown(
   project: Project,
@@ -180,45 +181,74 @@ export function renderDailyArtifactPng(
   const ctx = canvas.getContext('2d');
   if (!ctx) return '';
 
-  // Obsidian gradient background
-  const bg = ctx.createLinearGradient(0, 0, width, height);
-  bg.addColorStop(0, '#0B1220');
-  bg.addColorStop(0.55, '#101B33');
-  bg.addColorStop(1, '#0F2347');
-  ctx.fillStyle = bg;
+  // 颜色全部取自当前主题的暗室色板，导出卡与全屏专注同一气质
+  const v = (name: string, fallback: string) => resolveCssColor(`var(${name}, ${fallback})`);
+  const bgColor = v('--bg-chamber', '#14110d');
+  const ink = v('--ink-on-dark', '#f6f1e7');
+  const inkMuted = v('--ink-on-dark-muted', '#b9ad9a');
+  const inkAccent = v('--ink-on-dark-accent', '#f0b27a');
+  const accent = v('--accent', '#b0602a');
+  const displayFont =
+    getComputedStyle(document.documentElement).getPropertyValue('--font-display').trim() ||
+    '-apple-system, "PingFang SC", sans-serif';
+  const sans = '-apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+  const mono = '"SF Mono", Menlo, monospace';
+  const radius = motif === 'tide' ? 22 : motif === 'meridian' ? 3 : 6;
+
+  ctx.fillStyle = bgColor;
   ctx.fillRect(0, 0, width, height);
 
-  // Subtle cobalt radial glow
-  const glow = ctx.createRadialGradient(width * 0.82, height * 0.14, 10, width * 0.82, height * 0.14, 340);
-  glow.addColorStop(0, 'rgba(59, 130, 246, 0.34)');
-  glow.addColorStop(1, 'rgba(59, 130, 246, 0)');
-  ctx.fillStyle = glow;
-  ctx.fillRect(0, 0, width, height);
+  // 主题底纹：流沙细点阵 / 潮汐底部水光 / 星轨坐标网格
+  if (motif === 'sandglass') {
+    ctx.fillStyle = withAlpha(ink, 0.07);
+    for (let gy = 10; gy < height; gy += 16) for (let gx = 10; gx < width; gx += 16) ctx.fillRect(gx, gy, 2, 2);
+  } else if (motif === 'tide') {
+    const glow = ctx.createRadialGradient(width / 2, height * 1.15, 40, width / 2, height * 1.15, height * 0.9);
+    glow.addColorStop(0, withAlpha(accent, 0.35));
+    glow.addColorStop(1, withAlpha(accent, 0));
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, width, height);
+  } else {
+    ctx.strokeStyle = withAlpha(ink, 0.06);
+    ctx.lineWidth = 1;
+    for (let gx = 0; gx <= width; gx += 40) {
+      ctx.beginPath();
+      ctx.moveTo(gx + 0.5, 0);
+      ctx.lineTo(gx + 0.5, height);
+      ctx.stroke();
+    }
+    for (let gy = 0; gy <= height; gy += 40) {
+      ctx.beginPath();
+      ctx.moveTo(0, gy + 0.5);
+      ctx.lineTo(width, gy + 0.5);
+      ctx.stroke();
+    }
+  }
 
   const pad = 64;
 
   // Header
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = '700 32px -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif';
+  ctx.fillStyle = ink;
+  ctx.font = `600 34px ${displayFont}`;
   ctx.fillText(m.artifactTitle, pad, 96);
 
-  ctx.fillStyle = '#93C5FD';
-  ctx.font = '600 20px "SF Mono", Menlo, monospace';
-  ctx.fillText(`${m.english.toUpperCase()} LOG #${todayStats.todayDate}`, pad, 132);
+  ctx.fillStyle = inkAccent;
+  ctx.font = `600 18px ${mono}`;
+  ctx.fillText(`${m.english.toUpperCase()} · ${todayStats.todayDate}`, pad, 132);
 
   // Grade pill
-  ctx.fillStyle = 'rgba(59, 130, 246, 0.28)';
-  roundRect(ctx, width - pad - 156, 66, 156, 48, 24);
+  ctx.fillStyle = withAlpha(accent, 0.3);
+  roundRect(ctx, width - pad - 156, 66, 156, 48, Math.min(24, radius * 2));
   ctx.fill();
-  ctx.fillStyle = '#DBEAFE';
-  ctx.font = '700 22px -apple-system, "PingFang SC", sans-serif';
+  ctx.fillStyle = ink;
+  ctx.font = `700 21px ${sans}`;
   ctx.textAlign = 'center';
   ctx.fillText(`推进评级 ${todayStats.grade}`, width - pad - 78, 98);
   ctx.textAlign = 'left';
 
-  // Dashed divider
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.28)';
-  ctx.setLineDash([8, 8]);
+  // Divider
+  ctx.strokeStyle = withAlpha(ink, 0.18);
+  ctx.setLineDash(motif === 'meridian' ? [] : [6, 8]);
   ctx.lineWidth = 2;
   ctx.beginPath();
   ctx.moveTo(pad, 168);
@@ -227,58 +257,57 @@ export function renderDailyArtifactPng(
   ctx.setLineDash([]);
 
   // Big Metrics
-  ctx.fillStyle = '#CBD5E1';
-  ctx.font = '500 20px -apple-system, "PingFang SC", sans-serif';
-  ctx.fillText('今日有效沉淀', pad, 224);
-  ctx.fillText('已完成任务', width / 2 + 20, 224);
+  ctx.fillStyle = inkMuted;
+  ctx.font = `500 20px ${sans}`;
+  ctx.fillText(m.statHours, pad, 224);
+  ctx.fillText(m.progressVerb, width / 2 + 20, 224);
 
-  ctx.fillStyle = '#FFFFFF';
-  ctx.font = '800 68px -apple-system, "SF Pro Display", sans-serif';
+  ctx.fillStyle = ink;
+  ctx.font = `${motif === 'meridian' ? 300 : 600} 68px ${mono}`;
   ctx.fillText(formatHoursShort(todayStats.focusMinutes), pad, 302);
-  ctx.fillText(`${todayStats.doneCount} / ${todayStats.totalCount}`, width / 2 + 20, 302);
+  ctx.fillText(`${todayStats.doneCount}/${todayStats.totalCount}`, width / 2 + 20, 302);
 
-  // Strata bar
+  // Strata bar（项目色）
   const barY = 342;
   const barW = width - pad * 2;
-  const barH = 22;
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
-  roundRect(ctx, pad, barY, barW, barH, 11);
+  const barH = 20;
+  ctx.fillStyle = withAlpha(ink, 0.08);
+  roundRect(ctx, pad, barY, barW, barH, Math.min(10, radius));
   ctx.fill();
 
   let curX = pad;
-  const segColors = ['#3B82F6', '#94A3B8', '#38BDF8', '#10B981'];
-  todayStats.strata.forEach((seg, idx) => {
+  todayStats.strata.forEach((seg) => {
     const segW = Math.max(8, (barW * seg.percent) / 100);
-    ctx.fillStyle = segColors[idx % segColors.length];
-    roundRect(ctx, curX, barY, Math.min(segW, pad + barW - curX), barH, 6);
+    ctx.fillStyle = resolveCssColor(seg.color);
+    roundRect(ctx, curX, barY, Math.max(0, Math.min(segW, pad + barW - curX)), barH, Math.min(6, radius));
     ctx.fill();
     curX += segW + 4;
   });
 
   // Completed items stream
-  ctx.fillStyle = '#93C5FD';
-  ctx.font = '600 18px -apple-system, "PingFang SC", sans-serif';
+  ctx.fillStyle = inkAccent;
+  ctx.font = `600 18px ${sans}`;
   ctx.fillText('时间账本', pad, 418);
 
   let y = 464;
   const items = todayStats.completedToday.slice(0, 7);
   if (items.length === 0) {
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '400 22px -apple-system, "PingFang SC", sans-serif';
-    ctx.fillText('今天还在蓄力中，完成第一项任务即可落沙。', pad, y);
+    ctx.fillStyle = inkMuted;
+    ctx.font = `400 22px ${sans}`;
+    ctx.fillText('今天还在蓄力，完成第一项任务就会记在这里。', pad, y);
   } else {
     for (const t of items) {
       const time = t.completedAt ? formatTimeHHMM(t.completedAt) : '--:--';
-      ctx.fillStyle = '#93C5FD';
-      ctx.font = '600 20px "SF Mono", Menlo, monospace';
+      ctx.fillStyle = inkAccent;
+      ctx.font = `600 20px ${mono}`;
       ctx.fillText(time, pad, y);
 
-      ctx.fillStyle = '#F8FAFC';
-      ctx.font = '500 22px -apple-system, "PingFang SC", sans-serif';
+      ctx.fillStyle = ink;
+      ctx.font = `500 22px ${sans}`;
       const title = t.title.length > 26 ? `${t.title.slice(0, 26)}…` : t.title;
       ctx.fillText(title, pad + 92, y);
 
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+      ctx.strokeStyle = withAlpha(ink, 0.1);
       ctx.lineWidth = 1;
       ctx.beginPath();
       ctx.moveTo(pad, y + 18);
@@ -289,24 +318,33 @@ export function renderDailyArtifactPng(
   }
 
   // Reflection quote box
-  const quoteText =
-    review?.winNote?.trim() ||
-    review?.nextStepNote?.trim() ||
-    '每一次专注都在为长期目标叠加真实沙层。';
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.06)';
-  roundRect(ctx, pad, height - 210, width - pad * 2, 114, 16);
+  const quoteText = review?.winNote?.trim() || review?.nextStepNote?.trim() || m.exportTagline;
+  ctx.fillStyle = withAlpha(ink, 0.06);
+  roundRect(ctx, pad, height - 210, width - pad * 2, 114, Math.min(16, radius * 2));
   ctx.fill();
 
-  ctx.fillStyle = '#E2E8F0';
-  ctx.font = '500 21px -apple-system, "PingFang SC", sans-serif';
+  ctx.fillStyle = ink;
+  ctx.font = `500 21px ${displayFont}`;
   wrapText(ctx, `「${quoteText}」`, pad + 26, height - 160, width - pad * 2 - 52, 32);
 
   // Footer
-  ctx.fillStyle = '#64748B';
-  ctx.font = '500 17px "SF Mono", Menlo, monospace';
-  ctx.fillText('GENERATED LOCALLY BY SANDGLASS · MACOS WORKBENCH', pad, height - 46);
+  ctx.fillStyle = inkMuted;
+  ctx.font = `500 16px ${mono}`;
+  ctx.fillText(m.exportFooter, pad, height - 46);
 
   return canvas.toDataURL('image/png');
+}
+
+/** 给 #rrggbb / rgb() 颜色加透明度；其他格式原样返回 */
+function withAlpha(color: string, alpha: number): string {
+  const hex = /^#([0-9a-f]{6})$/i.exec(color.trim());
+  if (hex) {
+    const n = parseInt(hex[1], 16);
+    return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
+  }
+  const rgb = /^rgba?\(([^,]+),([^,]+),([^,)]+)/.exec(color.trim());
+  if (rgb) return `rgba(${rgb[1].trim()}, ${rgb[2].trim()}, ${rgb[3].trim()}, ${alpha})`;
+  return color;
 }
 
 function roundRect(

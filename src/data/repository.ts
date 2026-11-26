@@ -2,6 +2,7 @@ import { invoke } from '@tauri-apps/api/core';
 import type { AppSettings, FocusSession, Milestone, Project, SandglassSnapshot, Task } from '../domain/types';
 import { shiftIso, todayIso } from '../utils/date';
 import { createSeedSnapshot, DEFAULT_SETTINGS } from './seed';
+import { normalizeProjectColor } from '../domain/projectColors';
 import { SANDGLASS_SCHEMA_V1 } from './schema';
 
 const BROWSER_STORAGE_KEY = 'sandglass.snapshot.v3';
@@ -31,7 +32,7 @@ function normalizeProject(p: Partial<Project>): Project {
     description: p.description ?? '',
     stakeholder: p.stakeholder ?? '',
     tag: p.tag || '通用',
-    color: p.color || '#2563EB',
+    color: normalizeProjectColor(p.color),
     status: p.status || 'active',
     startDate: p.startDate || earliestStart,
     deadline: p.deadline ?? null,

@@ -50,7 +50,7 @@ export function ConfirmDialog() {
             exit={{ opacity: 0, scale: 0.98, y: 4 }}
             transition={{ duration: 0.14, ease: [0.22, 1, 0.36, 1] }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-[420px] rounded-[10px] p-5"
+            className="w-full max-w-[420px] rounded-[var(--radius-xl)] p-5"
             style={{
               background: 'var(--bg-surface)',
               border: '1px solid var(--hairline-strong)',
@@ -60,7 +60,7 @@ export function ConfirmDialog() {
             <div className="flex items-start gap-3">
               {confirm.danger && (
                 <span
-                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[6px]"
+                  className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-[var(--radius-md)]"
                   style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}
                 >
                   <AlertTriangle size={15} />
@@ -82,7 +82,7 @@ export function ConfirmDialog() {
                 ref={cancelRef}
                 type="button"
                 onClick={() => resolveConfirm(false)}
-                className="px-btn h-8 rounded-[6px] px-3.5 text-xs font-medium"
+                className="px-btn h-8 rounded-[var(--radius-md)] px-3.5 text-xs font-medium"
                 style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
               >
                 取消
@@ -90,7 +90,7 @@ export function ConfirmDialog() {
               <button
                 type="button"
                 onClick={() => resolveConfirm(true)}
-                className="px-btn-primary h-8 rounded-[6px] px-3.5 text-xs font-semibold text-white"
+                className="px-btn-primary h-8 rounded-[var(--radius-md)] px-3.5 text-xs font-semibold text-[var(--on-accent)]"
                 style={{ background: confirm.danger ? 'var(--danger)' : 'var(--accent)' }}
               >
                 {confirm.confirmLabel ?? '确认'}

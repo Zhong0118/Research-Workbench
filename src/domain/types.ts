@@ -159,6 +159,8 @@ export interface AppSettings {
   /** 白噪音开关打开时恢复的音色（不随静音丢失） */
   preferredSound: Exclude<SoundMode, 'off'>;
   dailyGoalHours: number;
+  /** 首页形态：意境态 / 推进态（记住上次） */
+  homeMode: 'calm' | 'detail';
   pomodoroMinutes: number;
   reviewReminderTime: string;
   notificationsEnabled: boolean;

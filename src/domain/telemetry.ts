@@ -74,7 +74,7 @@ export function computeTodayStats(
     const prev = bucket.get(key) ?? {
       projectId,
       label: proj ? proj.title : '日常推进',
-      color: proj ? proj.color : '#64748b',
+      color: proj ? proj.color : 'var(--ink-muted)',
       minutes: 0,
     };
     prev.minutes += mins;

@@ -6,9 +6,9 @@
 面向 macOS 的本地优先个人长期多项目推进、实时遥测与每日复盘工作台。保留「点阵 / 像素」基因，但从 26×30 的小像素格升级为**高分辨率细点阵粒子**：主视觉是大画幅、可承载真实数据的点阵场景，而不是角落里的小徽章。首页分为「意境态」（高留白、主视觉居中、单一入口）与「推进态」（详细数据），两者之间用共享元素形变连贯过渡。红色仅用于逾期与危险操作。
 
 ## 品牌资产（不动）
-- 主品牌：流沙 · Sandglass，配套 Apple HIG 陶瓷玻璃沙漏图标（`src-tauri/icons/icon.icns`）与像素格沙漏徽章（`src/components/AmbientEmblem.tsx`）（用户确认）
+- 主品牌：流沙 · Sandglass，配套 Apple HIG 陶瓷玻璃沙漏图标（`src-tauri/icons/icon.icns`）与主题小图标（`src/components/MotifIcon.tsx`）（用户确认）
 - 三套主题是完整的「主题包」：流沙（Sandglass）、潮汐（Tide）、星轨（Meridian）各自拥有色板与材质、圆角与阴影、动效曲线、主视觉场景、完成反馈、主题图标、文案语汇、默认白噪音、导出卡片样式与托盘文案；三者共用同一套布局与信息架构（用户确认，2026-11-27）
-- 色彩不再限定白 / 黑 / 钴蓝：三套均支持浅色 / 深色 / 跟随系统（用户确认，2026-11-27）。各主题具体色板的方向草案——流沙暖砂纸感（米白、赭石、墨）、潮汐海玻璃青与雾白（深色为深海蓝）、星轨深色优先的夜空靛与银（浅色为天文图纸感）——以视觉对比原型的结论为准（Agent 推断，待确认）
+- 色彩不再限定白 / 黑 / 钴蓝：三套均支持浅色 / 深色 / 跟随系统（用户确认，2026-11-27）。各主题色板以视觉对比原型 `.oil-ui/workbench-v2/explore/sandglass-v3-themes.html` 为准：流沙暖砂纸感（米白、赭石、墨，宋体标题，方点）、潮汐海玻璃青与雾白（深色为深海蓝，圆体，圆点、胶囊按钮）、星轨深色优先的夜空靛与银（浅色为天文图纸感，等宽大写标签，坐标网格底）（用户确认，2026-11-27）
 - 图标规范：全站统一使用 `lucide-react` 线性图标与微像素 SVG 标志，不使用 emoji（用户确认）
 
 ## 语义角色
@@ -19,22 +19,24 @@
 - `--accent`、`--accent-soft`、`--accent-ink`：用于主按钮、导航激活态、专注计时冒号与核心数据系列（用户确认）
 - `--danger`、`--warning`、`--success`：分别用于逾期/紧急截止、高频顺延与停滞预警、完成态与临时补记（Agent 推断）
 - 字体与数字：`--font-sans`（系统中文无衬线）保证正文与笔记清晰易读；`--font-mono` 配合 `.num` 与 `src/components/PixelClock.tsx` 点阵数字用于计时器、统计指标与时间轴（用户确认）
-- 形状与动效：收紧圆角至 `--radius-sm`（4px）至 `--radius-xl`（10px），搭配 `--shadow-card` / `--shadow-btn` 实体微偏移阴影与短促按压下沉感（用户确认）
+- 形状与字形：圆角、按钮形状、点形、标题字体、标签字距与大小写都由主题包变量定义（`--radius-*`、`--radius-btn`、`--radius-dot`、`--font-display`、`--label-*`、`--kicker-track`），组件只引用变量（用户确认，2026-11-27）
+- 项目色使用主题槽位 `var(--proj-1..6)`，随主题与明暗切换；旧的十六进制项目色在读取时迁移到槽位（Agent 推断）
+- 动效语汇（`src/theme/motion.ts`）：流沙「沉降」——从上方落下、轻微下沉后停稳；潮汐「托起」——带模糊从下方浮起，节奏最慢；星轨「入轨」——沿弧线进入，起止精确无回弹。共享元素形变、模块入场与完成反馈都取自同一主题配置（用户确认，2026-11-27）
 
 ## 可用组件
 - 样式与动效基础：Tailwind CSS v4（`src/index.css`）+ `framer-motion` + `lucide-react`（用户确认）
-- `src/components/AmbientEmblem.tsx`：点阵主视觉引擎（流沙、潮汐、星轨）与 `MotifIcon`；渲染循环只依赖主题与尺寸，进度与运行态经 ref 读取，不得因每秒数据变化重建循环（Agent 推断）
+- `src/components/hero/`：高分辨率细点阵主视觉（`engines.ts` 三个场景引擎 + `HeroScene.tsx` 自适应画布）。流沙：上室沙量 = 今日目标剩余、下室沙丘 = 已沉淀；潮汐：水位 = 今日投入；星轨：每个活跃项目一颗卫星，亮度 = 今日投入、转速 = 近 7 天活跃度。渲染循环只依赖主题与引擎，数据经 ref 读取；同一 `persistKey` 跨挂载复用引擎状态（用户确认，2026-11-27）
 - `src/components/ConfirmDialog.tsx`：全局二次确认，由 `requestConfirm()` 驱动；所有删除与覆盖数据的操作必须经过它（Agent 推断）
 - `src/components/PixelClock.tsx`：5×7 点阵 LED 计时器数字组件（用户确认）
 - `src/components/PixelMeter.tsx`：离散方块分段进度条组件（用户确认）
 - `src/components/Dialog.tsx` 与 `src/components/TaskDialog.tsx`：居中 macOS 弹窗基座与完整任务新建/编辑弹窗（用户确认）
 - `src/components/PopoverApp.tsx`：macOS 状态栏下拉快捷面板，复用同一 Zustand store（用户确认）
-- `src/components/HyperfocusOverlay.tsx`：全屏专注层与 Web Audio 白噪音控制台（用户确认）
+- `src/components/HyperfocusOverlay.tsx`：全屏专注层，使用主题暗室色；只保留主视觉、计时、任务与一个主操作，结束保存 / 白噪音 / 记分心收在底部弱化区（用户确认，2026-11-27）
 - `src/components/CommandPalette.tsx`：`⌘K` 全局搜索与快捷命令浮层（Agent 推断）
-- `src/components/SandBurstEffect.tsx`：任务完成时的方形像素粒消散反馈（用户确认）
+- `src/components/SandBurstEffect.tsx`：任务完成的主题化反馈（流沙沙粒散落 / 潮汐涟漪 / 星轨流星）；首页由主视觉自己播放，此组件只在其他页面显示（用户确认，2026-11-27）
 
 ## 样板页面
-- `src/views/TodayView.tsx`：多项目主控台（微像素专注台 + 横向项目轨道、阶段步进条、14 天真实投入点阵、一键打开本地目录/链接 + 待交付成果验收墙）（用户确认）
+- `src/views/TodayView.tsx`：首页双形态（用户确认，2026-11-27）。意境态：隐藏侧栏与顶栏，主视觉居中，下方引导语、当前任务、停手现场、点阵计时、一个主按钮，底部三项摘要。推进态：L1 焦点带（主视觉缩为 150px 仪表 + 当前任务与计时 + 今日投入分层），下方项目轨道（一张展开卡 + 其余折叠行）与临近交付（状态下拉，不再点击循环），随手记与今日完成收为 L3。主视觉、任务标题、计时、主按钮、三项摘要用 `layoutId` 共享形变；意境态向下滚 / ↓ 进入推进态，推进态在顶部停稳后继续上滚 / ↑ 返回；形态记在 `settings.homeMode`
 - `src/views/ProjectsView.tsx`：项目工作台（项目切换条 + 阶段任务 Trello 拖拽板 + 里程碑/交付物与阶段性总结 + 对象与本地路径/链接绑定）（用户确认）
 - `src/views/CalendarView.tsx`：双层多项目甘特时间轴（计划里程碑横条 × 每日真实投入点阵 + 底部阶段检查栏，右上角保留周排期切换）（用户确认）
 - `src/views/TelemetryView.tsx`：复盘与档案（专注统计 + 按归属对象筛选的阶段性总结与交付档案 + PNG/Markdown 汇报导出）（用户确认）

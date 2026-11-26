@@ -53,7 +53,7 @@ export function PixelMeter({
       {fills.map((bg, idx) => (
         <span
           key={idx}
-          className="block rounded-[1.5px] transition-colors duration-150"
+          className="block rounded-[var(--radius-dot)] transition-colors duration-150"
           style={{ height, background: bg }}
         />
       ))}

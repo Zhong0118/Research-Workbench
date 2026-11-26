@@ -36,6 +36,16 @@ export const desktopBridge = {
     return invoke<boolean>('set_close_to_tray', { enabled });
   },
 
+  /** 托盘菜单与提示文字随主题语汇切换（仅主窗口调用） */
+  async setTrayLabels(labels: { show: string; hyperfocus: string; review: string; quit: string; tooltip: string }): Promise<void> {
+    if (!isTauriRuntime()) return;
+    try {
+      await invoke('set_tray_labels', { labels });
+    } catch {
+      // 托盘不可用时忽略
+    }
+  },
+
   async setAutoLaunch(enabled: boolean): Promise<boolean> {
     if (!isTauriRuntime()) return enabled;
     const { enable, disable, isEnabled } = await import('@tauri-apps/plugin-autostart');

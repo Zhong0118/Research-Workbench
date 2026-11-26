@@ -1,3 +1,4 @@
+import { MOTIFS } from '../domain/motifs';
 import { describe, expect, it } from 'vitest';
 import { createSeedSnapshot } from '../data/seed';
 import {
@@ -85,7 +86,7 @@ describe('Sandglass telemetry & elastic status bar', () => {
 
     const standardText = buildElasticStatusBarText(seed.settings, timer, stats, seed.projects, seed.tasks, nowMs);
     expect(standardText).toContain('24:00');
-    expect(standardText).toContain('完成');
+    expect(standardText).toContain(MOTIFS[seed.settings.motif].statusVerb);
     // 标准密度最多 3 段，计时占 1 段
     expect(standardText.split(' · ').length).toBeLessThanOrEqual(3);
 
