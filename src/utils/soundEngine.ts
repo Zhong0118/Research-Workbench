@@ -10,6 +10,15 @@ class AmbientSoundEngine {
   private gain: GainNode | null = null;
   private currentMode: SoundMode = 'off';
 
+  /** WebKit 需要在一次用户手势里先解锁 AudioContext，之后由计时事件驱动播放才不会被静音 */
+  unlock(): void {
+    if (typeof window === 'undefined') return;
+    const AudioCtx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    if (!AudioCtx) return;
+    this.ctx = this.ctx ?? new AudioCtx();
+    if (this.ctx.state === 'suspended') void this.ctx.resume();
+  }
+
   setMode(mode: SoundMode): void {
     if (mode === this.currentMode) return;
     this.stop();

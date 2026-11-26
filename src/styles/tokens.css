@@ -110,7 +110,7 @@ html[data-theme='dark'] {
   --shadow-float: 0 24px 56px -12px rgba(0, 0, 0, 0.72), 0 3px 0 rgba(0, 0, 0, 0.55);
 }
 
-/* Sub-skin accents: Tide (潮汐) & Meridian (星轨) staying strictly within White / Black / Blue */
+/* Tide (潮汐) & Meridian (星轨) accents — Phase 1 将替换为完整主题包 */
 html[data-motif='tide'][data-theme='light'] {
   --accent: #0369a1;
   --accent-hover: #075985;

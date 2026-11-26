@@ -1,17 +1,15 @@
 import { invoke } from '@tauri-apps/api/core';
 import { isTauriRuntime } from '../data/repository';
 
+export type WindowLabel = 'main' | 'popover';
+
+export function currentWindowLabel(): WindowLabel {
+  if (typeof window === 'undefined') return 'main';
+  return new URLSearchParams(window.location.search).get('window') === 'popover' ? 'popover' : 'main';
+}
+
 export const desktopBridge = {
   isDesktop: () => isTauriRuntime(),
-
-  async setTrayTitle(title: string): Promise<void> {
-    if (!isTauriRuntime()) return;
-    try {
-      await invoke('set_tray_title', { title });
-    } catch {
-      // ignore tray update errors outside macOS
-    }
-  },
 
   async showMainWindow(route?: string): Promise<void> {
     if (!isTauriRuntime()) return;
@@ -158,20 +156,23 @@ export const desktopBridge = {
     return () => unlisten();
   },
 
-  async emitStateSync(): Promise<void> {
+  /** 广播「数据已落盘」，带上来源窗口，接收方据此忽略自己发出的事件 */
+  async emitStateSync(source: WindowLabel): Promise<void> {
     if (!isTauriRuntime()) return;
     try {
       const { emit } = await import('@tauri-apps/api/event');
-      await emit('sandglass:sync', Date.now());
+      await emit('sandglass:sync', { source, at: Date.now() });
     } catch {
       // ignore
     }
   },
-
-  async listenStateSync(cb: () => void): Promise<() => void> {
+  async listenStateSync(cb: (source: WindowLabel | null) => void): Promise<() => void> {
     if (!isTauriRuntime()) return () => {};
     const { listen } = await import('@tauri-apps/api/event');
-    const unlisten = await listen('sandglass:sync', () => cb());
+    const unlisten = await listen<{ source?: WindowLabel } | number>('sandglass:sync', (event) => {
+      const payload = event.payload;
+      cb(typeof payload === 'object' && payload?.source ? payload.source : null);
+    });
     return () => unlisten();
   },
 };

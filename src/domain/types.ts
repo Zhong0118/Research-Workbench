@@ -9,7 +9,7 @@ export type TaskPriority = 'low' | 'medium' | 'high';
 export type TaskBoardStatus = 'todo' | 'doing' | 'review' | 'done';
 export type DeliverableStatus = 'not_started' | 'in_progress' | 'review' | 'delivered' | 'rework';
 export type RecurrenceRule = 'none' | 'daily' | 'weekly' | 'monthly';
-export type FocusMode = 'pomodoro' | 'stopwatch' | 'sprint';
+export type FocusMode = 'pomodoro' | 'stopwatch';
 export type NoteTemplate = 'quick' | 'meeting' | 'experiment' | 'literature';
 export type ReadingStatus = 'unread' | 'reading' | 'read';
 
@@ -112,14 +112,6 @@ export interface FocusSession {
   endedAt: number;
 }
 
-export interface Habit {
-  id: string;
-  title: string;
-  targetMinutes: number;
-  completions: string[]; // YYYY-MM-DD[]
-  createdAt: number;
-}
-
 export interface DailyReview {
   date: string; // YYYY-MM-DD
   winNote: string;
@@ -164,6 +156,8 @@ export interface AppSettings {
   motif: MotifKey;
   motion: MotionMode;
   soundMode: SoundMode;
+  /** 白噪音开关打开时恢复的音色（不随静音丢失） */
+  preferredSound: Exclude<SoundMode, 'off'>;
   dailyGoalHours: number;
   pomodoroMinutes: number;
   reviewReminderTime: string;
@@ -177,22 +171,38 @@ export interface SandglassSnapshot {
   projects: Project[];
   tasks: Task[];
   focusSessions: FocusSession[];
-  habits: Habit[];
   dailyReviews: DailyReview[];
   notes: NoteItem[];
   settings: AppSettings;
 }
 
-export interface ActiveTimerState {
+/**
+ * 计时器唯一事实源（桌面端由 Rust 持有，浏览器预览由前端内存模拟）。
+ * 已用时长 = accumulatedMs + (running ? now - resumedAt : 0)，按墙钟推算，不依赖前端定时器。
+ */
+export interface TimerSnapshot {
   running: boolean;
   mode: FocusMode;
   taskId: string | null;
-  startedAt: number | null;
   targetSeconds: number;
+  accumulatedMs: number;
+  resumedAt: number | null;
+  startedAt: number | null;
+  distractions: number;
+  distractionReasons: string[];
+  revision: number;
+}
+
+/** 一轮已结束（手动结束 / 倒计时到点 / 被新一轮顶替）的专注，由取走它的窗口负责写入记录 */
+export interface CompletedFocus {
+  taskId: string | null;
+  mode: FocusMode;
+  startedAt: number;
+  endedAt: number;
   elapsedSeconds: number;
   distractions: number;
   distractionReasons: string[];
-  sprintLabel: string | null;
+  auto: boolean;
 }
 
 export const PROJECT_STATUS_LABEL: Record<ProjectStatus, string> = {

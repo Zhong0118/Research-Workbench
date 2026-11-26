@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Check, Pause, Play, Volume2, VolumeX, X, AlertCircle } from 'lucide-react';
 import { computeTodayStats } from '../domain/telemetry';
@@ -5,6 +6,7 @@ import type { SoundMode } from '../domain/types';
 import { useSandglassStore } from '../store/useSandglassStore';
 import { formatHoursShort, formatTimerMMSS } from '../utils/date';
 import { AmbientEmblem } from './AmbientEmblem';
+import { useTimerClock } from '../hooks/useTimerClock';
 import { PixelClock } from './PixelClock';
 
 const DISTRACTION_PRESETS = ['切微信回消息', '查资料走神', '排查环境依赖', '临时打断'];
@@ -19,7 +21,6 @@ export function HyperfocusOverlay() {
   const {
     hyperfocusOpen,
     setHyperfocusOpen,
-    timer,
     tasks,
     projects,
     focusSessions,
@@ -31,18 +32,29 @@ export function HyperfocusOverlay() {
     setSoundMode,
   } = useSandglassStore();
 
+  const { timer, displaySeconds: displaySec, active, progress } = useTimerClock();
   const focusTask = timer.taskId ? tasks.find((t) => t.id === timer.taskId) ?? null : null;
   const todayStats = computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours);
 
-  const displaySec =
-    timer.mode === 'stopwatch'
-      ? timer.elapsedSeconds
-      : Math.max(0, timer.targetSeconds - timer.elapsedSeconds);
+  const emblemProgress = Math.min(0.95, Math.max(0.1, timer.mode === 'stopwatch' ? 0.2 + progress : progress));
 
-  const emblemProgress =
-    timer.mode === 'stopwatch'
-      ? Math.min(0.95, 0.2 + timer.elapsedSeconds / 3600)
-      : Math.min(0.95, Math.max(0.1, timer.elapsedSeconds / Math.max(1, timer.targetSeconds)));
+  // Esc 退出全屏，Space 开始 / 暂停（输入框内不拦截）
+  useEffect(() => {
+    if (!hyperfocusOpen) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return;
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        setHyperfocusOpen(false);
+      } else if (e.key === ' ' || e.code === 'Space') {
+        e.preventDefault();
+        void toggleFocusRunning();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hyperfocusOpen, setHyperfocusOpen, toggleFocusRunning]);
 
   return (
     <AnimatePresence>
@@ -117,11 +129,11 @@ export function HyperfocusOverlay() {
             {/* Primary Action Row */}
             <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
               <button
-                onClick={toggleFocusRunning}
+                onClick={() => void toggleFocusRunning()}
                 className="flex h-10 items-center gap-2 rounded-[6px] border border-white/15 bg-white/10 px-5 text-sm font-semibold text-white transition-transform hover:bg-white/16 active:translate-y-[1px]"
               >
                 {timer.running ? <Pause size={15} /> : <Play size={15} />}
-                {timer.running ? '暂停计时' : '继续计时'}
+                {timer.running ? '暂停计时' : active ? '继续计时' : '开始计时'}
               </button>
 
               <button

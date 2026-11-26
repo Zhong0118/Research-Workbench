@@ -3,7 +3,6 @@ import type {
   AppSettings,
   DailyReview,
   FocusSession,
-  Habit,
   NoteItem,
   Project,
   SandglassSnapshot,
@@ -14,8 +13,9 @@ export const DEFAULT_SETTINGS: AppSettings = {
   displayName: '',
   themeMode: 'light',
   motif: 'sandglass',
-  motion: 'full',
+  motion: 'system',
   soundMode: 'off',
+  preferredSound: 'sand',
   dailyGoalHours: 5,
   pomodoroMinutes: 25,
   reviewReminderTime: '21:30',
@@ -782,7 +782,7 @@ export function createSeedSnapshot(now = new Date()): SandglassSnapshot {
       taskId: 'task-a2',
       projectId: 'proj-aigc',
       taskTitle: '补跑 4-step 蒸馏 CFG=7.5 消融实验并导出 FID / CLIP 指标',
-      mode: 'sprint',
+      mode: 'pomodoro',
       durationMinutes: 55,
       distractions: 1,
       distractionReasons: ['排查环境依赖'],
@@ -840,30 +840,6 @@ export function createSeedSnapshot(now = new Date()): SandglassSnapshot {
       endedAt: start + entry.mins * 60_000,
     });
   });
-
-  const habits: Habit[] = [
-    {
-      id: 'hab-1',
-      title: '精读论文 30m',
-      targetMinutes: 30,
-      completions: [shiftIso(today, -3), shiftIso(today, -2), shiftIso(today, -1), today],
-      createdAt: nowTs - 20 * dayMs,
-    },
-    {
-      id: 'hab-2',
-      title: '更新阶段进度',
-      targetMinutes: 10,
-      completions: [shiftIso(today, -3), shiftIso(today, -2), shiftIso(today, -1)],
-      createdAt: nowTs - 20 * dayMs,
-    },
-    {
-      id: 'hab-3',
-      title: '代码与实验同步',
-      targetMinutes: 15,
-      completions: [shiftIso(today, -2), today],
-      createdAt: nowTs - 15 * dayMs,
-    },
-  ];
 
   const dailyReviews: DailyReview[] = [
     {
@@ -937,7 +913,6 @@ export function createSeedSnapshot(now = new Date()): SandglassSnapshot {
     projects,
     tasks,
     focusSessions,
-    habits,
     dailyReviews,
     notes,
     settings: DEFAULT_SETTINGS,

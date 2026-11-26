@@ -79,6 +79,11 @@ export function AmbientEmblem({
 }: AmbientEmblemProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const burstUntilRef = useRef(0);
+  // 进度与运行态每秒都会变：放进 ref 由渲染循环读取，避免每秒销毁重建循环导致粒子与轨道复位“跳帧”
+  const progressRef = useRef(progress);
+  const runningRef = useRef(running);
+  progressRef.current = progress;
+  runningRef.current = running;
 
   useEffect(() => {
     if (burstTick > 0) {
@@ -105,7 +110,7 @@ export function AmbientEmblem({
     ctx.imageSmoothingEnabled = false;
 
     const isLight = surface === 'light';
-    const clampedProgress = Math.max(0.14, Math.min(0.92, progress));
+    const readProgress = () => Math.max(0.14, Math.min(0.92, progressRef.current));
 
     // Helper: hourglass horizontal half-width at grid row y (inner cavity: y = 3..26)
     const halfWidthAtRow = (y: number): number => {
@@ -154,6 +159,7 @@ export function AmbientEmblem({
 
     const drawSandglass = (now: number) => {
       const isBurst = now < burstUntilRef.current;
+      const clampedProgress = readProgress();
 
       // Faint background dot matrix inside emblem box
       for (let y = 1; y < rows - 1; y += 2) {
@@ -222,6 +228,7 @@ export function AmbientEmblem({
     };
 
     const drawTide = () => {
+      const clampedProgress = readProgress();
       const centerX = cols / 2 - 0.5;
       const centerY = rows / 2 - 0.5;
       const radius = 10.5;
@@ -287,7 +294,7 @@ export function AmbientEmblem({
       }
 
       // Orbiting pixel satellite + 4-dot stepped trail
-      const angle = tick * (running ? 0.24 : 0.09);
+      const angle = tick * (runningRef.current ? 0.24 : 0.09);
       for (let t = 4; t >= 0; t -= 1) {
         const a = angle - t * 0.24;
         const ox = Math.cos(a) * 9.5;
@@ -305,6 +312,8 @@ export function AmbientEmblem({
 
     const stepPhysics = (now: number) => {
       const isBurst = now < burstUntilRef.current;
+      const running = runningRef.current;
+      const clampedProgress = readProgress();
       tick += 1;
 
       const landingRow = 26 - Math.max(3, Math.round(2 + clampedProgress * 8.5)) + 1;
@@ -327,7 +336,8 @@ export function AmbientEmblem({
 
     const render = (now: number) => {
       // Crisp discrete frame rate (~12fps running, ~5fps idle) for intentional micro-pixel rhythm
-      const interval = now < burstUntilRef.current ? 55 : running ? 85 : 190;
+      // 减少动态效果：不推进物理，仅每秒按最新进度重绘静帧
+      const interval = reducedMotion ? 1000 : now < burstUntilRef.current ? 55 : runningRef.current ? 85 : 190;
       if (lastStep === 0 || now - lastStep >= interval) {
         if (!reducedMotion && lastStep !== 0) {
           stepPhysics(now);
@@ -339,14 +349,12 @@ export function AmbientEmblem({
         else drawSandglass(now);
       }
 
-      if (!reducedMotion) {
-        rafId = window.requestAnimationFrame(render);
-      }
+      rafId = window.requestAnimationFrame(render);
     };
 
     rafId = window.requestAnimationFrame(render);
     return () => window.cancelAnimationFrame(rafId);
-  }, [motif, progress, running, size, surface, reducedMotion]);
+  }, [motif, size, surface, reducedMotion]);
 
   const cols = 26;
   const rows = 30;

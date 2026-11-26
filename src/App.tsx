@@ -13,16 +13,19 @@ import {
   Plus,
 } from 'lucide-react';
 import { MOTIFS } from './domain/motifs';
-import { buildElasticStatusBarText, computeTodayStats, computeWeeklyTelemetry } from './domain/telemetry';
+import { computeTodayStats, computeWeeklyTelemetry } from './domain/telemetry';
 import type { NavView } from './domain/types';
-import { desktopBridge } from './platform/desktop';
-import { useSandglassStore } from './store/useSandglassStore';
+import { currentWindowLabel, desktopBridge } from './platform/desktop';
+import { hasPendingSave, useSandglassStore } from './store/useSandglassStore';
+import { soundEngine } from './utils/soundEngine';
 import { formatFriendlyDate, formatHoursShort, todayIso } from './utils/date';
 import { MotifIcon } from './components/AmbientEmblem';
 import { PixelMeter } from './components/PixelMeter';
 import { SandBurstEffect } from './components/SandBurstEffect';
 import { HyperfocusOverlay } from './components/HyperfocusOverlay';
 import { CommandPalette } from './components/CommandPalette';
+import { ConfirmDialog } from './components/ConfirmDialog';
+import { StatusBarPreviewPill } from './components/StatusBarPreviewPill';
 import { TaskDialog } from './components/TaskDialog';
 import { PopoverApp } from './components/PopoverApp';
 import { TodayView } from './views/TodayView';
@@ -53,7 +56,8 @@ export default function App() {
     toast,
     sandBurstTick,
     hydrate,
-    tickFocus,
+    initTimer,
+    flushPersist,
     setView,
     setHyperfocusOpen,
     setCmdkOpen,
@@ -72,12 +76,56 @@ export default function App() {
     void hydrate();
   }, [hydrate]);
 
-  // Live 1-second focus timer tick
+  // 计时器唯一事实源在 Rust（浏览器预览为内存模拟），这里只订阅变更
   useEffect(() => {
-    if (!timer.running) return;
-    const id = window.setInterval(() => tickFocus(), 1000);
-    return () => window.clearInterval(id);
-  }, [tickFocus, timer.running]);
+    let dispose = () => {};
+    let cancelled = false;
+    void initTimer().then((fn) => {
+      if (cancelled) fn();
+      else dispose = fn;
+    });
+    return () => {
+      cancelled = true;
+      dispose();
+    };
+  }, [initTimer]);
+
+  // 窗口隐藏 / 关闭前把防抖中的修改立即落盘
+  useEffect(() => {
+    const flush = () => void flushPersist();
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') flush();
+    };
+    window.addEventListener('pagehide', flush);
+    window.addEventListener('blur', flush);
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      window.removeEventListener('pagehide', flush);
+      window.removeEventListener('blur', flush);
+      document.removeEventListener('visibilitychange', onVisibility);
+    };
+  }, [flushPersist]);
+
+  // 白噪音只由主窗口播放：计时进行中且未静音时响起，其余情况停止
+  useEffect(() => {
+    if (isPopoverWindow) return;
+    if (timer.running && settings.soundMode !== 'off') soundEngine.setMode(settings.soundMode);
+    else soundEngine.stop();
+  }, [isPopoverWindow, settings.soundMode, timer.running]);
+
+  useEffect(() => {
+    if (isPopoverWindow) return;
+    const unlock = () => soundEngine.unlock();
+    window.addEventListener('pointerdown', unlock, { once: true });
+    return () => window.removeEventListener('pointerdown', unlock);
+  }, [isPopoverWindow]);
+
+  // 启动后把「关闭到托盘」设置同步给 Rust（Rust 启动时默认为 true）
+  const closeToTray = settings.closeToTray;
+  useEffect(() => {
+    if (phase !== 'ready' || isPopoverWindow) return;
+    void desktopBridge.setCloseToTray(closeToTray).catch(() => {});
+  }, [closeToTray, isPopoverWindow, phase]);
 
   // Listen for Tauri tray menu navigation & cross-window state sync
   useEffect(() => {
@@ -90,7 +138,10 @@ export default function App() {
     }).then((fn) => {
       unlistenNav = fn;
     });
-    void desktopBridge.listenStateSync(() => {
+    const self = currentWindowLabel();
+    void desktopBridge.listenStateSync((source) => {
+      // 忽略自己发出的同步；本窗口还有未落盘修改时也不回读，避免旧快照覆盖刚输入的内容
+      if (source === self || hasPendingSave()) return;
       void hydrate();
     }).then((fn) => {
       unlistenSync = fn;
@@ -126,10 +177,6 @@ export default function App() {
     [focusSessions, projects, settings.dailyGoalHours, tasks],
   );
   const weekly = useMemo(() => computeWeeklyTelemetry(tasks, focusSessions), [focusSessions, tasks]);
-  const statusText = useMemo(
-    () => buildElasticStatusBarText(settings, timer, todayStats, projects, tasks),
-    [projects, settings, tasks, timer, todayStats],
-  );
 
   if (phase === 'loading') {
     return (
@@ -146,7 +193,7 @@ export default function App() {
         <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{error}</p>
         <button
           onClick={() => void hydrate()}
-          className="rounded-xl px-4 py-2 text-xs font-semibold text-white"
+          className="rounded-[6px] px-4 py-2 text-xs font-semibold text-white"
           style={{ background: 'var(--accent)' }}
         >
           重新加载
@@ -158,12 +205,34 @@ export default function App() {
   const reducedMotionSetting =
     settings.motion === 'reduce' ? 'always' : settings.motion === 'full' ? 'never' : 'user';
 
+  // 主窗口与 Popover 共用的操作反馈
+  const toastNode = (
+    <>
+      {/* Toast Feedback */}
+        <AnimatePresence>
+          {toast && (
+            <motion.div
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
+              animate={{ opacity: 1, y: 0, scale: 1 }}
+              exit={{ opacity: 0, y: 12, scale: 0.96 }}
+              className="fixed bottom-6 left-1/2 z-[70] -translate-x-1/2 rounded-[6px] px-4 py-2 text-xs font-semibold"
+              style={{ background: 'var(--bg-chamber)', color: 'var(--ink-on-dark)', boxShadow: 'var(--shadow-float)' }}
+            >
+              {toast}
+            </motion.div>
+          )}
+        </AnimatePresence>
+    </>
+  );
+
   if (isPopoverWindow) {
     return (
       <MotionConfig reducedMotion={reducedMotionSetting}>
         <div className="h-full w-full p-1">
           <PopoverApp />
         </div>
+        <ConfirmDialog />
+        {toastNode}
       </MotionConfig>
     );
   }
@@ -335,9 +404,9 @@ export default function App() {
                   100,
                   Math.round((todayStats.focusMinutes / Math.max(60, settings.dailyGoalHours * 60)) * 100),
                 );
-                const segs = todayStats.strata.map((seg, idx) => ({
+                const segs = todayStats.strata.map((seg) => ({
                   percent: (goalPct * seg.percent) / 100,
-                  color: idx === 0 ? 'var(--accent)' : idx === 1 ? 'var(--ink-secondary)' : '#0284C7',
+                  color: seg.color,
                 }));
                 return <PixelMeter blocks={16} height={7} segments={segs} />;
               })()}
@@ -363,19 +432,12 @@ export default function App() {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
-              {/* Live Elastic Status Bar Pill */}
-              <button
+              {/* Live Elastic Status Bar Pill（独立组件，计时刷新不牵动整棵树） */}
+              <StatusBarPreviewPill
+                active={popoverPreviewOpen}
                 onClick={() => setPopoverPreviewOpen((v) => !v)}
-                title="预览 macOS 状态栏下拉面板"
-                className="px-btn font-mono-num hidden h-8 items-center gap-2 rounded-[6px] px-2.5 text-xs font-medium md:inline-flex"
-                style={{
-                  background: popoverPreviewOpen ? 'var(--accent)' : 'var(--bg-surface)',
-                  color: popoverPreviewOpen ? '#FFFFFF' : 'var(--accent-ink)',
-                }}
-              >
-                <MotifIcon motif={settings.motif} size={13} />
-                <span className="max-w-[290px] truncate">{statusText || motif.name}</span>
-              </button>
+                fallback={motif.name}
+              />
 
               <button
                 onClick={() =>
@@ -417,15 +479,21 @@ export default function App() {
 
           {/* Active View Canvas */}
           <main className="flex-1 overflow-y-auto px-6 pb-6 pt-1">
-            <AnimatePresence mode="wait">
-              <div key={view}>
+            <AnimatePresence mode="wait" initial={false}>
+              <motion.div
+                key={view}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -4 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              >
                 {view === 'today' && <TodayView />}
                 {view === 'telemetry' && <TelemetryView />}
                 {view === 'projects' && <ProjectsView />}
                 {view === 'calendar' && <CalendarView />}
                 {view === 'notes' && <NotesView />}
                 {view === 'settings' && <SettingsView />}
-              </div>
+              </motion.div>
             </AnimatePresence>
           </main>
         </div>
@@ -455,26 +523,15 @@ export default function App() {
       {/* Full-Screen Focus Overlay */}
       <HyperfocusOverlay />
 
+      <ConfirmDialog />
+
       {/* ⌘K Command Palette */}
       <CommandPalette />
 
       {/* Task Completion Burst Effect */}
       <SandBurstEffect triggerKey={sandBurstTick} />
 
-      {/* Toast Feedback */}
-      <AnimatePresence>
-        {toast && (
-          <motion.div
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
-            animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 12, scale: 0.96 }}
-            className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl px-4 py-2 text-xs font-semibold text-white"
-            style={{ background: '#0F172A', boxShadow: 'var(--shadow-float)' }}
-          >
-            {toast}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {toastNode}
     </MotionConfig>
   );
 }

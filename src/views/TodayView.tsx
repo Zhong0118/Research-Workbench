@@ -42,6 +42,7 @@ import {
 import { AmbientEmblem } from '../components/AmbientEmblem';
 import { PixelClock } from '../components/PixelClock';
 import { PixelMeter } from '../components/PixelMeter';
+import { useTimerClock } from '../hooks/useTimerClock';
 
 function isDarkActive(mode: 'system' | 'light' | 'dark'): boolean {
   if (mode === 'dark') return true;
@@ -63,7 +64,6 @@ export function TodayView() {
     projects,
     focusSessions,
     settings,
-    timer,
     sandBurstTick,
     setView,
     setHyperfocusOpen,
@@ -74,9 +74,10 @@ export function TodayView() {
     cycleDeliverableStatus,
     startFocus,
     toggleFocusRunning,
+    setTimerMode,
     finishFocusSession,
     logDistraction,
-    setSoundMode,
+    toggleSound,
     showToast,
   } = useSandglassStore();
 
@@ -143,6 +144,8 @@ export function TodayView() {
       .slice(0, 6);
   }, [projects]);
 
+  const { timer, displaySeconds: displaySec, active: timerActive, progress: timerProgress } = useTimerClock();
+
   const activeFocusTask: Task | null =
     (timer.taskId ? tasks.find((t) => t.id === timer.taskId) : null) ??
     tasks.find((t) => !t.done && t.isFocus) ??
@@ -157,15 +160,8 @@ export function TodayView() {
       ? activeFocusProj.milestones.find((m) => m.id === activeFocusTask.milestoneId) ?? null
       : null;
 
-  const displaySec =
-    timer.mode === 'stopwatch'
-      ? timer.elapsedSeconds
-      : Math.max(0, timer.targetSeconds - timer.elapsedSeconds);
-
-  const emblemProgress = timer.running
-    ? timer.mode === 'stopwatch'
-      ? Math.min(0.95, 0.25 + timer.elapsedSeconds / 3600)
-      : Math.min(0.95, Math.max(0.12, timer.elapsedSeconds / Math.max(1, timer.targetSeconds)))
+  const emblemProgress = timerActive
+    ? Math.min(0.95, Math.max(0.12, timer.mode === 'stopwatch' ? 0.25 + timerProgress : timerProgress))
     : Math.max(0.15, todayStats.completionRate / 100);
 
   const handleOpenLocalPath = async (path: string) => {
@@ -173,8 +169,9 @@ export function TodayView() {
     showToast(res.message);
   };
 
+  // 只在空闲时切换模式，不会自动开始计时，也不会清掉进行中的一轮
   const handleSwitchTimerMode = (mode: FocusMode) => {
-    startFocus(activeFocusTask?.id ?? null, mode, settings.pomodoroMinutes);
+    void setTimerMode(mode);
   };
 
   const handleQuickWin = async (e: React.FormEvent) => {
@@ -233,13 +230,15 @@ export function TodayView() {
                 className="relative flex shrink-0 rounded-[6px] p-0.5 text-xs"
                 style={{ background: 'var(--bg-window)' }}
               >
-                {(['pomodoro', 'stopwatch', 'sprint'] as FocusMode[]).map((m) => {
+                {(['pomodoro', 'stopwatch'] as FocusMode[]).map((m) => {
                   const active = timer.mode === m;
                   return (
                     <button
                       key={m}
                       onClick={() => handleSwitchTimerMode(m)}
-                      className="relative z-10 rounded-[4px] px-2.5 py-0.5 font-medium transition-colors"
+                      disabled={timerActive && !active}
+                      title={timerActive && !active ? '本轮结束后可切换模式' : undefined}
+                      className="relative z-10 rounded-[4px] px-2.5 py-0.5 font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-45"
                       style={{ color: active ? 'var(--ink-primary)' : 'var(--ink-muted)' }}
                     >
                       {active && (
@@ -250,7 +249,7 @@ export function TodayView() {
                           style={{ background: 'var(--bg-surface)', boxShadow: 'var(--shadow-card)' }}
                         />
                       )}
-                      {m === 'pomodoro' ? '番茄' : m === 'stopwatch' ? '正计时' : '冲刺'}
+                      {m === 'pomodoro' ? `番茄 ${settings.pomodoroMinutes}′` : '正计时'}
                     </button>
                   );
                 })}
@@ -278,23 +277,20 @@ export function TodayView() {
             <div className="mt-3.5 flex flex-wrap items-center gap-2">
               <button
                 onClick={() => {
-                  if (!timer.running && timer.elapsedSeconds === 0 && activeFocusTask) {
-                    startFocus(activeFocusTask.id, timer.mode);
-                  } else {
-                    toggleFocusRunning();
-                  }
+                  if (!timerActive) void startFocus(activeFocusTask?.id ?? null, timer.mode);
+                  else void toggleFocusRunning();
                 }}
                 className="px-btn-primary flex h-8 items-center gap-1.5 rounded-[6px] px-3.5 text-xs font-semibold text-white"
                 style={{ background: 'var(--accent)' }}
               >
                 {timer.running ? <Pause size={13} /> : <Play size={13} />}
-                {timer.running ? '暂停' : '开始专注'}
+                {timer.running ? '暂停' : timerActive ? '继续' : '开始专注'}
               </button>
 
               {activeFocusTask && (
                 <button
                   onClick={() => {
-                    if (timer.elapsedSeconds >= 30) void finishFocusSession(true);
+                    if (timerActive && timer.taskId === activeFocusTask.id) void finishFocusSession(true);
                     else void toggleTaskDone(activeFocusTask.id);
                   }}
                   className="flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
@@ -306,7 +302,7 @@ export function TodayView() {
               )}
 
               <button
-                onClick={() => void setSoundMode(settings.soundMode === 'off' ? 'sand' : 'off')}
+                onClick={() => void toggleSound()}
                 className="flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium"
                 style={{
                   background: settings.soundMode !== 'off' ? 'var(--accent-soft)' : 'var(--bg-window)',
@@ -318,7 +314,8 @@ export function TodayView() {
               </button>
 
               <button
-                onClick={() => logDistraction('临时消息打断')}
+                onClick={() => void logDistraction('临时消息打断')}
+                disabled={!timerActive}
                 className="flex h-8 items-center gap-1.5 rounded-[6px] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
                 style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
               >
@@ -352,30 +349,17 @@ export function TodayView() {
               <PixelMeter
                 blocks={20}
                 height={9}
-                segments={todayStats.strata.map((seg, idx) => ({
-                  percent: seg.percent,
-                  color:
-                    idx === 0
-                      ? 'var(--accent)'
-                      : idx === 1
-                        ? 'var(--ink-secondary)'
-                        : idx === 2
-                          ? '#0284C7'
-                          : 'var(--success)',
-                }))}
+                segments={todayStats.strata.map((seg) => ({ percent: seg.percent, color: seg.color }))}
               />
             </div>
 
             <div className="flex flex-col gap-1 text-xs" style={{ color: 'var(--ink-secondary)' }}>
-              {todayStats.strata.slice(0, 3).map((seg, idx) => (
+              {todayStats.strata.slice(0, 3).map((seg) => (
                 <div key={seg.label} className="font-mono-num flex items-center justify-between gap-2">
                   <span className="inline-flex min-w-0 items-center gap-1.5 font-sans">
                     <span
                       className="h-2 w-2 shrink-0 rounded-[2px]"
-                      style={{
-                        background:
-                          idx === 0 ? 'var(--accent)' : idx === 1 ? 'var(--ink-secondary)' : '#0284C7',
-                      }}
+                      style={{ background: seg.color }}
                     />
                     <span className="truncate">{seg.label}</span>
                   </span>
@@ -664,7 +648,7 @@ export function TodayView() {
                               )}
                               <button
                                 type="button"
-                                onClick={() => startFocus(t.id, 'pomodoro')}
+                                onClick={() => void startFocus(t.id)}
                                 className="flex h-6 shrink-0 items-center gap-1 rounded-[4px] px-2 text-[11.5px] font-medium hover:bg-[var(--accent-soft)] hover:text-[var(--accent-ink)]"
                                 style={{ background: 'var(--badge-bg)', color: 'var(--ink-secondary)' }}
                               >

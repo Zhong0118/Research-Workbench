@@ -6,6 +6,7 @@ import { useSandglassStore } from '../store/useSandglassStore';
 import { desktopBridge } from '../platform/desktop';
 import { formatHoursShort, formatTimerMMSS, todayIso } from '../utils/date';
 import { AmbientEmblem } from './AmbientEmblem';
+import { useTimerClock } from '../hooks/useTimerClock';
 
 function isDarkActive(mode: 'system' | 'light' | 'dark'): boolean {
   if (mode === 'dark') return true;
@@ -22,13 +23,13 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
     projects,
     focusSessions,
     settings,
-    timer,
     sandBurstTick,
     toggleTaskDone,
     toggleFocusRunning,
+    setFocusTarget,
     addTask,
     logQuickWin,
-    setSoundMode,
+    toggleSound,
     setView,
   } = useSandglassStore();
 
@@ -58,13 +59,10 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
     [tasks, today],
   );
 
+  const { timer, displaySeconds: displaySec } = useTimerClock();
   const focusTask = timer.taskId ? tasks.find((t) => t.id === timer.taskId) ?? activeTop[0] : activeTop[0];
   const focusProject = focusTask?.projectId ? projectMap.get(focusTask.projectId) ?? null : null;
   const focusLocalPath = focusProject?.localPaths[0] ?? null;
-  const displaySec =
-    timer.mode === 'stopwatch'
-      ? timer.elapsedSeconds
-      : Math.max(0, timer.targetSeconds - timer.elapsedSeconds);
 
   const submitCapture = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,7 +71,7 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
     if (captureKind === 'win') {
       await logQuickWin(trimmed, null, 15);
     } else {
-      await addTask({ title: trimmed, isFocus: true });
+      await addTask({ title: trimmed, isFocus: true, dueDate: today });
     }
     setCapture('');
   };
@@ -131,7 +129,7 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
             {formatTimerMMSS(displaySec)}
           </span>
           <button
-            onClick={toggleFocusRunning}
+            onClick={() => void toggleFocusRunning()}
             className="px-btn-primary flex h-7 w-7 items-center justify-center rounded-[5px] text-white"
             style={{ background: 'var(--accent)' }}
             aria-label={timer.running ? '暂停专注' : '开始专注'}
@@ -139,7 +137,7 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
             {timer.running ? <Pause size={13} /> : <Play size={13} />}
           </button>
           <button
-            onClick={() => void setSoundMode(settings.soundMode === 'off' ? 'sand' : 'off')}
+            onClick={() => void toggleSound()}
             className="px-btn flex h-7 w-7 items-center justify-center rounded-[5px]"
             style={{
               background: settings.soundMode !== 'off' ? 'var(--accent-soft)' : 'var(--bg-surface)',
@@ -169,13 +167,17 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
           activeTop.map((t) => {
             const proj = t.projectId ? projectMap.get(t.projectId) : null;
             return (
-              <button
+              <div
                 key={t.id}
-                onClick={() => void toggleTaskDone(t.id)}
-                className="flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 text-left transition-colors hover:bg-[var(--bg-hover)]"
+                className="group flex w-full items-center gap-2.5 rounded-[6px] px-2.5 py-2 transition-colors hover:bg-[var(--bg-hover)]"
+                style={{ background: timer.taskId === t.id ? 'var(--accent-soft)' : undefined }}
               >
-                <span
-                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border"
+                <button
+                  type="button"
+                  onClick={() => void toggleTaskDone(t.id)}
+                  aria-label={`完成「${t.title}」`}
+                  title="标记完成"
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border hover:bg-[var(--bg-surface)]"
                   style={{
                     borderColor:
                       (t.dueDate !== null && t.dueDate < today) || t.deferCount >= 3
@@ -183,11 +185,17 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
                         : 'var(--hairline-strong)',
                   }}
                 >
-                  {t.done && <Check size={10} strokeWidth={3} />}
-                </span>
-                <span className="flex-1 truncate text-[13px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+                  <Check size={10} strokeWidth={3} className="opacity-0 group-hover:opacity-40" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void setFocusTarget(t.id)}
+                  title="设为专注目标"
+                  className="flex-1 truncate text-left text-[13px] font-medium"
+                  style={{ color: timer.taskId === t.id ? 'var(--accent-ink)' : 'var(--ink-primary)' }}
+                >
                   {t.title}
-                </span>
+                </button>
                 {proj && (
                   <span
                     className="shrink-0 rounded-[4px] px-1.5 py-0.5 text-[11px] font-medium"
@@ -196,7 +204,7 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
                     {proj.tag}
                   </span>
                 )}
-              </button>
+              </div>
             );
           })
         )}

@@ -139,20 +139,6 @@ pub fn setup_tray(app: &mut App) -> tauri::Result<()> {
 }
 
 #[tauri::command]
-pub fn set_tray_title(app: AppHandle, title: String) -> Result<(), String> {
-    if let Some(tray) = app.tray_by_id("main-tray") {
-        let formatted = if title.trim().is_empty() {
-            None
-        } else {
-            Some(format!(" {}", title.trim()))
-        };
-        tray.set_title(formatted.as_deref())
-            .map_err(|error| format!("更新状态栏文字失败：{error}"))?;
-    }
-    Ok(())
-}
-
-#[tauri::command]
 pub fn show_main_window_cmd(app: AppHandle, route: Option<String>) {
     show_main_window(&app);
     if let Some(r) = route {

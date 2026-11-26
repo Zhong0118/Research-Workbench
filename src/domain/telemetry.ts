@@ -8,9 +8,10 @@ import {
   todayIso,
 } from '../utils/date';
 import { MOTIFS } from './motifs';
+import type { TrayContext } from '../platform/timerService';
 import type {
-  ActiveTimerState,
   AppSettings,
+  TimerSnapshot,
   FocusSession,
   Project,
   Task,
@@ -477,31 +478,32 @@ export function computeProjectDailyPulse(
   });
 }
 
-export function buildElasticStatusBarText(
+function elapsedOf(timer: TimerSnapshot, now: number): number {
+  const live = timer.running && timer.resumedAt !== null ? Math.max(0, now - timer.resumedAt) : 0;
+  return Math.floor((timer.accumulatedMs + live) / 1000);
+}
+
+/**
+ * 状态栏上下文：除计时以外的部分由前端按业务数据算好，
+ * 计时部分（含暂停标记）由 Rust 端每秒拼接，见 src-tauri/src/timer.rs#compose_tray_title。
+ */
+export function buildStatusBarContext(
   settings: AppSettings,
-  timer: ActiveTimerState,
+  timer: TimerSnapshot,
   todayStats: TodayStats,
   projects: Project[],
   tasks: Task[],
-): string {
+  now = Date.now(),
+): TrayContext {
   const cfg = settings.statusBar;
-  if (cfg.density === 'icon') return '';
-
+  if (cfg.density === 'icon') return { showTimer: false, timerLabel: '', rest: '', fallback: '' };
   const motif = MOTIFS[settings.motif];
+  const timerActive = timer.running || elapsedOf(timer, now) > 0;
+  const showTimer = cfg.showFocusTimer && timerActive;
+  const focusTask = timer.taskId ? tasks.find((t) => t.id === timer.taskId) : null;
+  const timerLabel = focusTask ? focusTask.title.slice(0, cfg.density === 'compact' ? 6 : 10) : '专注';
+
   const parts: string[] = [];
-
-  if (cfg.showFocusTimer && timer.running) {
-    const displaySec =
-      timer.mode === 'stopwatch'
-        ? timer.elapsedSeconds
-        : Math.max(0, timer.targetSeconds - timer.elapsedSeconds);
-    const focusTask = timer.taskId ? tasks.find((t) => t.id === timer.taskId) : null;
-    const titleShort = focusTask
-      ? focusTask.title.slice(0, cfg.density === 'compact' ? 6 : 10)
-      : '专注';
-    parts.push(`${formatTimerMMSS(displaySec)} ${titleShort}`);
-  }
-
   if (cfg.showTodayProgress) {
     parts.push(
       cfg.density === 'compact'
@@ -509,7 +511,6 @@ export function buildElasticStatusBarText(
         : `${motif.statusVerb} ${todayStats.doneCount}/${todayStats.totalCount}`,
     );
   }
-
   if (cfg.showNextEvent && todayStats.nextEvent && cfg.density === 'standard') {
     const { task, minutesUntil } = todayStats.nextEvent;
     const shortName = task.title.length > 6 ? `${task.title.slice(0, 6)}` : task.title;
@@ -517,7 +518,6 @@ export function buildElasticStatusBarText(
       minutesUntil <= 0 ? '进行中' : minutesUntil < 60 ? `${minutesUntil}m后` : task.scheduledStart ?? '';
     parts.push(`${timeBadge} ${shortName}`.trim());
   }
-
   if (cfg.showPinnedDdl) {
     const ddlProj =
       (cfg.pinnedDdlProjectId
@@ -526,17 +526,39 @@ export function buildElasticStatusBarText(
       projects
         .filter((p) => p.status !== 'done' && p.deadline)
         .sort((a, b) => a.deadline!.localeCompare(b.deadline!))[0];
-
     if (ddlProj && ddlProj.deadline) {
       const left = daysFromToday(ddlProj.deadline, todayStats.todayDate);
       const shortProj = ddlProj.title.split(/\s+/)[0]?.slice(0, 6) || ddlProj.title.slice(0, 5);
       parts.push(`${shortProj} ${left >= 0 ? `${left}d` : `超${-left}d`}`);
     }
   }
-
   if (cfg.showTodayHours) {
     parts.push(formatHoursShort(todayStats.focusMinutes));
   }
+  const maxParts = (cfg.density === 'compact' ? 2 : 3) - (showTimer ? 1 : 0);
+  return { showTimer, timerLabel, rest: parts.slice(0, maxParts).join(' · '), fallback: '' };
+}
 
-  return parts.slice(0, cfg.density === 'compact' ? 2 : 3).join(' · ');
+/** 与 Rust compose_tray_title 同构，用于窗口内的状态栏预览 */
+export function composeStatusBarText(ctx: TrayContext, timer: TimerSnapshot, now = Date.now()): string {
+  const parts: string[] = [];
+  if (ctx.showTimer && (timer.running || elapsedOf(timer, now) > 0)) {
+    const elapsed = elapsedOf(timer, now);
+    const display = timer.mode === 'stopwatch' ? elapsed : Math.max(0, timer.targetSeconds - elapsed);
+    const marker = timer.running ? '' : '⏸ ';
+    parts.push(`${marker}${formatTimerMMSS(display)} ${ctx.timerLabel}`.trim());
+  }
+  if (ctx.rest.trim()) parts.push(ctx.rest.trim());
+  return parts.length ? parts.join(' · ') : ctx.fallback;
+}
+
+export function buildElasticStatusBarText(
+  settings: AppSettings,
+  timer: TimerSnapshot,
+  todayStats: TodayStats,
+  projects: Project[],
+  tasks: Task[],
+  now = Date.now(),
+): string {
+  return composeStatusBarText(buildStatusBarContext(settings, timer, todayStats, projects, tasks, now), timer, now);
 }

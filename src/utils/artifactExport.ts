@@ -25,8 +25,14 @@ export function buildProjectPhaseReportMarkdown(
   );
   const doneTasks = projTasks.filter((t) => t.done);
   const openTasks = projTasks.filter((t) => !t.done);
+  // 单阶段报告只统计归属该阶段任务的专注；整项目报告统计全部专注
+  const scopedTaskIds = new Set(projTasks.map((t) => t.id));
   const projMinutes = sessions
-    .filter((s) => s.projectId === project.id)
+    .filter(
+      (s) =>
+        s.projectId === project.id &&
+        (!targetMilestone || (s.taskId !== null && scopedTaskIds.has(s.taskId))),
+    )
     .reduce((acc, s) => acc + s.durationMinutes, 0);
 
   const deliverables = project.deliverables.filter(

@@ -1,5 +1,5 @@
 import { invoke } from '@tauri-apps/api/core';
-import type { Milestone, Project, SandglassSnapshot, Task } from '../domain/types';
+import type { AppSettings, FocusSession, Milestone, Project, SandglassSnapshot, Task } from '../domain/types';
 import { shiftIso, todayIso } from '../utils/date';
 import { createSeedSnapshot, DEFAULT_SETTINGS } from './seed';
 import { SANDGLASS_SCHEMA_V1 } from './schema';
@@ -74,25 +74,64 @@ function normalizeTask(t: Partial<Task>): Task {
   };
 }
 
-export function normalizeSnapshot(snapshot: SandglassSnapshot): SandglassSnapshot {
+function normalizeSession(s: Partial<FocusSession>): FocusSession {
   return {
-    ...snapshot,
+    id: s.id || `fs-${Math.random().toString(36).slice(2, 8)}`,
+    taskId: s.taskId ?? null,
+    projectId: s.projectId ?? null,
+    taskTitle: s.taskTitle ?? '自由专注',
+    // v2 早期存在的 'sprint' 模式已移除，统一并入番茄
+    mode: s.mode === 'stopwatch' ? 'stopwatch' : 'pomodoro',
+    durationMinutes: s.durationMinutes ?? 0,
+    distractions: s.distractions ?? 0,
+    distractionReasons: Array.isArray(s.distractionReasons) ? s.distractionReasons : [],
+    startedAt: s.startedAt ?? Date.now(),
+    endedAt: s.endedAt ?? Date.now(),
+  };
+}
+
+type RawSnapshot = Partial<Omit<SandglassSnapshot, 'settings'>> & {
+  settings?: Partial<AppSettings>;
+};
+
+export function normalizeSnapshot(snapshot: RawSnapshot): SandglassSnapshot {
+  const rawSettings: Partial<AppSettings> = snapshot.settings ?? {};
+  const preferredSound =
+    rawSettings.preferredSound ??
+    (rawSettings.soundMode && rawSettings.soundMode !== 'off' ? rawSettings.soundMode : DEFAULT_SETTINGS.preferredSound);
+  // 显式列出字段：旧版本遗留的 habits 等字段不会被继续带进快照
+  return {
     projects: Array.isArray(snapshot.projects) ? snapshot.projects.map(normalizeProject) : [],
     tasks: Array.isArray(snapshot.tasks) ? snapshot.tasks.map(normalizeTask) : [],
-    focusSessions: Array.isArray(snapshot.focusSessions) ? snapshot.focusSessions : [],
-    habits: Array.isArray(snapshot.habits) ? snapshot.habits : [],
+    focusSessions: Array.isArray(snapshot.focusSessions) ? snapshot.focusSessions.map(normalizeSession) : [],
     dailyReviews: Array.isArray(snapshot.dailyReviews) ? snapshot.dailyReviews : [],
     notes: Array.isArray(snapshot.notes) ? snapshot.notes : [],
     settings: {
       ...DEFAULT_SETTINGS,
-      ...snapshot.settings,
+      ...rawSettings,
+      preferredSound,
       statusBar: {
         ...DEFAULT_SETTINGS.statusBar,
-        ...(snapshot.settings?.statusBar ?? {}),
+        ...(rawSettings.statusBar ?? {}),
       },
     },
   };
 }
+
+/** 本地数据存在但无法解析：原文已另存备份，绝不能用演示数据覆盖 */
+export class SnapshotCorruptError extends Error {
+  constructor(public readonly backupKey: string, cause: unknown) {
+    super(
+      `本地数据无法解析，已原样备份为「${backupKey}」，未做任何覆盖。` +
+        `（${cause instanceof Error ? cause.message : String(cause)}）`,
+    );
+    this.name = 'SnapshotCorruptError';
+  }
+}
+
+const UPSERT_SQL = `INSERT INTO sandglass_kv (key, value, updated_at)
+  VALUES (?, ?, ?)
+  ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`;
 
 class SandglassRepository {
   private sqliteInitialized = false;
@@ -105,65 +144,76 @@ class SandglassRepository {
     this.sqliteInitialized = true;
   }
 
+  private parseOrBackup(raw: string, backup: (key: string) => Promise<void>): Promise<SandglassSnapshot> {
+    try {
+      return Promise.resolve(normalizeSnapshot(JSON.parse(raw) as RawSnapshot));
+    } catch (err) {
+      const backupKey = `snapshot.corrupt.${Date.now()}`;
+      return backup(backupKey).then(
+        () => {
+          throw new SnapshotCorruptError(backupKey, err);
+        },
+        () => {
+          throw new SnapshotCorruptError(`${backupKey}（备份失败，原始数据仍在 snapshot 键中）`, err);
+        },
+      );
+    }
+  }
+
+  /**
+   * 读取快照。只有在「确认不存在任何快照」时才写入演示数据；
+   * 读取或解析失败一律抛错交给界面处理，不回退、不覆盖。
+   */
   async load(): Promise<SandglassSnapshot> {
     if (isTauriRuntime()) {
-      try {
-        await this.ensureSqlite();
-        const url = await invoke<string>('get_database_url');
-        const { default: Database } = await import('@tauri-apps/plugin-sql');
-        const db = await Database.load(url);
-        const rows = await db.select<Array<{ value: string }>>(
-          'SELECT value FROM sandglass_kv WHERE key = ?',
-          ['snapshot'],
+      await this.ensureSqlite();
+      const url = await invoke<string>('get_database_url');
+      const { default: Database } = await import('@tauri-apps/plugin-sql');
+      const db = await Database.load(url);
+      const rows = await db.select<Array<{ value: string }>>(
+        'SELECT value FROM sandglass_kv WHERE key = ?',
+        ['snapshot'],
+      );
+      if (rows.length > 0 && rows[0].value) {
+        return this.parseOrBackup(rows[0].value, (key) =>
+          invoke('execute_transaction', {
+            statements: [{ sql: UPSERT_SQL, params: [key, rows[0].value, Date.now()] }],
+          }),
         );
-        if (rows.length > 0 && rows[0].value) {
-          return normalizeSnapshot(JSON.parse(rows[0].value) as SandglassSnapshot);
-        }
-        const seed = createSeedSnapshot();
-        await this.save(seed);
-        return seed;
-      } catch (err) {
-        console.error('[Sandglass] SQLite load failed, falling back to localStorage:', err);
       }
+      const seed = createSeedSnapshot();
+      await this.save(seed);
+      return seed;
     }
 
+    let raw: string | null = null;
     try {
-      const raw = window.localStorage.getItem(BROWSER_STORAGE_KEY);
-      if (raw) {
-        return normalizeSnapshot(JSON.parse(raw) as SandglassSnapshot);
-      }
+      raw = window.localStorage.getItem(BROWSER_STORAGE_KEY);
     } catch {
-      // ignore storage errors
+      raw = null;
     }
-
+    if (raw) {
+      const value = raw;
+      return this.parseOrBackup(value, async (key) => {
+        window.localStorage.setItem(`${BROWSER_STORAGE_KEY}.${key}`, value);
+      });
+    }
     const seed = createSeedSnapshot();
     await this.save(seed);
     return seed;
   }
 
+  /** 保存失败会抛出，由调用方提示用户 */
   async save(snapshot: SandglassSnapshot): Promise<void> {
     const serialized = JSON.stringify(snapshot);
-
     if (isTauriRuntime()) {
       await this.ensureSqlite();
       await invoke('execute_transaction', {
-        statements: [
-          {
-            sql: `INSERT INTO sandglass_kv (key, value, updated_at)
-                  VALUES (?, ?, ?)
-                  ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
-            params: ['snapshot', serialized, Date.now()],
-          },
-        ],
+        statements: [{ sql: UPSERT_SQL, params: ['snapshot', serialized, Date.now()] }],
       });
       return;
     }
-
-    try {
-      window.localStorage.setItem(BROWSER_STORAGE_KEY, serialized);
-    } catch {
-      // ignore browser quota errors
-    }
+    window.localStorage.setItem(BROWSER_STORAGE_KEY, serialized);
   }
 }
 

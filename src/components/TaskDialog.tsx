@@ -150,6 +150,10 @@ export function TaskDialog() {
     const cleanScheduledDate = scheduledDate || null;
     const cleanStart = cleanScheduledDate && scheduledStart ? scheduledStart : null;
     const cleanEnd = cleanStart && scheduledEnd ? scheduledEnd : null;
+    if (cleanStart && cleanEnd && cleanEnd <= cleanStart) {
+      showToast('结束时间需要晚于开始时间');
+      return;
+    }
 
     if (editingTask) {
       await updateTask(editingTask.id, {
@@ -755,10 +759,11 @@ export function TaskDialog() {
             {editingTask && (
               <button
                 type="button"
-                onClick={() => {
-                  void deleteTask(editingTask.id);
-                  showToast('已删除任务');
-                  closeTaskDialog();
+                onClick={async () => {
+                  if (await deleteTask(editingTask.id)) {
+                    showToast('已删除任务');
+                    closeTaskDialog();
+                  }
                 }}
                 className="flex items-center gap-1.5 rounded-[5px] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--danger-soft)]"
                 style={{ color: 'var(--danger)' }}

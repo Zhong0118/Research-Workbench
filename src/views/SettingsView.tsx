@@ -15,7 +15,6 @@ export function SettingsView() {
     projects,
     tasks,
     focusSessions,
-    habits,
     dailyReviews,
     notes,
     settings,
@@ -43,7 +42,7 @@ export function SettingsView() {
 
   const handleExportJson = async () => {
     const payload = JSON.stringify(
-      { projects, tasks, focusSessions, habits, dailyReviews, notes, settings },
+      { projects, tasks, focusSessions, dailyReviews, notes, settings },
       null,
       2,
     );

@@ -74,16 +74,27 @@ describe('Sandglass telemetry & elastic status bar', () => {
       mode: 'pomodoro' as const,
       taskId: 'task-a1',
       startedAt: now.getTime() - 60_000,
+      resumedAt: now.getTime() - 60_000,
+      accumulatedMs: 0,
       targetSeconds: 25 * 60,
-      elapsedSeconds: 60,
       distractions: 0,
       distractionReasons: [],
-      sprintLabel: null,
+      revision: 1,
     };
+    const nowMs = now.getTime();
 
-    const standardText = buildElasticStatusBarText(seed.settings, timer, stats, seed.projects, seed.tasks);
+    const standardText = buildElasticStatusBarText(seed.settings, timer, stats, seed.projects, seed.tasks, nowMs);
     expect(standardText).toContain('24:00');
     expect(standardText).toContain('完成');
+    // 标准密度最多 3 段，计时占 1 段
+    expect(standardText.split(' · ').length).toBeLessThanOrEqual(3);
+
+    const paused = { ...timer, running: false, resumedAt: null, accumulatedMs: 90_000 };
+    const pausedText = buildElasticStatusBarText(seed.settings, paused, stats, seed.projects, seed.tasks, nowMs);
+    expect(pausedText.startsWith('⏸ 23:30')).toBe(true);
+
+    const idle = { ...paused, accumulatedMs: 0 };
+    expect(buildElasticStatusBarText(seed.settings, idle, stats, seed.projects, seed.tasks, nowMs)).not.toContain(':');
 
     const iconOnly = buildElasticStatusBarText(
       { ...seed.settings, statusBar: { ...seed.settings.statusBar, density: 'icon' } },
@@ -91,6 +102,7 @@ describe('Sandglass telemetry & elastic status bar', () => {
       stats,
       seed.projects,
       seed.tasks,
+      nowMs,
     );
     expect(iconOnly).toBe('');
   });

@@ -27,6 +27,14 @@ export function shiftIso(iso: string, deltaDays: number): string {
   return formatIsoDate(d);
 }
 
+/** 按自然月平移，月末自动夹到目标月最后一天（1/31 + 1 月 → 2/28 或 2/29） */
+export function shiftMonthIso(iso: string, deltaMonths: number): string {
+  const [y, m, d] = iso.split('-').map(Number);
+  const targetFirst = new Date(y, m - 1 + deltaMonths, 1);
+  const lastDay = new Date(targetFirst.getFullYear(), targetFirst.getMonth() + 1, 0).getDate();
+  return formatIsoDate(new Date(targetFirst.getFullYear(), targetFirst.getMonth(), Math.min(d, lastDay)));
+}
+
 export function daysFromToday(iso: string, refToday = todayIso()): number {
   const a = parseIsoDate(refToday).getTime();
   const b = parseIsoDate(iso).getTime();
