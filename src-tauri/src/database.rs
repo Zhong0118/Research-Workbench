@@ -18,7 +18,7 @@ pub fn database_url(app: &AppHandle) -> Result<String, String> {
         .map_err(|error| format!("无法定位应用数据目录：{error}"))?;
     std::fs::create_dir_all(&directory)
         .map_err(|error| format!("无法创建应用数据目录：{error}"))?;
-    let path = directory.join("research-workbench.db");
+    let path = directory.join("sandglass.db");
     Ok(format!("sqlite:{}", path.to_string_lossy()))
 }
 
@@ -98,7 +98,7 @@ mod tests {
                 .expect("clock")
                 .as_nanos();
             let path = std::env::temp_dir().join(format!(
-                "research-workbench-{}-{unique}.db",
+                "sandglass-{}-{unique}.db",
                 std::process::id()
             ));
             std::fs::File::create(&path).expect("create test database");

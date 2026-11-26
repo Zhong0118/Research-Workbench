@@ -2,7 +2,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use tauri::{
     menu::{Menu, MenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
-    App, AppHandle, Manager, RunEvent, State, WindowEvent,
+    App, AppHandle, Emitter, Manager, PhysicalPosition, Rect, RunEvent, State, WindowEvent,
 };
 use tauri_plugin_shell::ShellExt;
 
@@ -20,12 +20,53 @@ impl Default for DesktopState {
     }
 }
 
-fn show_main_window(app: &AppHandle) {
+pub fn show_main_window(app: &AppHandle) {
+    if let Some(popover) = app.get_webview_window("popover") {
+        let _ = popover.hide();
+    }
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
         let _ = window.unminimize();
         let _ = window.set_focus();
     }
+}
+
+fn toggle_popover(app: &AppHandle, rect: Rect) {
+    let Some(popover) = app.get_webview_window("popover") else {
+        show_main_window(app);
+        return;
+    };
+
+    if popover.is_visible().unwrap_or(false) {
+        let _ = popover.hide();
+        return;
+    }
+
+    let scale = popover.scale_factor().unwrap_or(2.0);
+    let tray_pos = rect.position.to_physical::<f64>(scale);
+    let tray_size = rect.size.to_physical::<f64>(scale);
+    let pop_size = popover
+        .outer_size()
+        .map(|s| (s.width as f64, s.height as f64))
+        .unwrap_or((384.0 * scale, 520.0 * scale));
+
+    let mut x = tray_pos.x + (tray_size.width / 2.0) - (pop_size.0 / 2.0);
+    let y = tray_pos.y + tray_size.height + (6.0 * scale);
+
+    if let Ok(Some(monitor)) = popover.current_monitor() {
+        let m_pos = monitor.position();
+        let m_size = monitor.size();
+        let min_x = m_pos.x as f64 + (10.0 * scale);
+        let max_x = (m_pos.x as f64 + m_size.width as f64) - pop_size.0 - (10.0 * scale);
+        if max_x >= min_x {
+            x = x.clamp(min_x, max_x);
+        }
+    }
+
+    let _ = popover.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    let _ = popover.show();
+    let _ = popover.set_focus();
+    let _ = app.emit("sandglass:popover-opened", ());
 }
 
 const fn should_restore_on_reopen(has_visible_windows: bool) -> bool {
@@ -46,16 +87,28 @@ pub fn handle_run_event(app: &AppHandle, event: RunEvent) {
 }
 
 pub fn setup_tray(app: &mut App) -> tauri::Result<()> {
-    let show = MenuItem::with_id(app, "show", "显示科研工作台", true, None::<&str>)?;
-    let quit = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &quit])?;
+    let show = MenuItem::with_id(app, "show", "打开流沙工作台", true, None::<&str>)?;
+    let hyperfocus = MenuItem::with_id(app, "hyperfocus", "进入深潜专注", true, None::<&str>)?;
+    let review = MenuItem::with_id(app, "review", "查看今日沉淀卡", true, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", "退出 Sandglass", true, None::<&str>)?;
+    let menu = Menu::with_items(app, &[&show, &hyperfocus, &review, &quit])?;
+
     let mut builder = TrayIconBuilder::with_id("main-tray")
         .menu(&menu)
         .show_menu_on_left_click(false)
-        .tooltip("Research Workbench · 科研工作台")
+        .title(" 流沙")
+        .tooltip("流沙 · Sandglass")
         .icon_as_template(true)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "show" => show_main_window(app),
+            "hyperfocus" => {
+                show_main_window(app);
+                let _ = app.emit("sandglass:navigate", "hyperfocus");
+            }
+            "review" => {
+                show_main_window(app);
+                let _ = app.emit("sandglass:navigate", "telemetry");
+            }
             "quit" => {
                 app.state::<DesktopState>()
                     .is_quitting
@@ -65,22 +118,53 @@ pub fn setup_tray(app: &mut App) -> tauri::Result<()> {
             _ => {}
         })
         .on_tray_icon_event(|tray, event| {
-            if matches!(
-                event,
-                TrayIconEvent::Click {
-                    button: MouseButton::Left,
-                    button_state: MouseButtonState::Up,
-                    ..
-                }
-            ) {
-                show_main_window(tray.app_handle());
+            if let TrayIconEvent::Click {
+                button: MouseButton::Left,
+                button_state: MouseButtonState::Up,
+                rect,
+                ..
+            } = event
+            {
+                toggle_popover(tray.app_handle(), rect);
             }
         });
-    if let Some(icon) = app.default_window_icon().cloned() {
+
+    if let Ok(tray_icon) = tauri::image::Image::from_bytes(include_bytes!("../icons/tray-icon.png")) {
+        builder = builder.icon(tray_icon);
+    } else if let Some(icon) = app.default_window_icon().cloned() {
         builder = builder.icon(icon);
     }
     builder.build(app)?;
     Ok(())
+}
+
+#[tauri::command]
+pub fn set_tray_title(app: AppHandle, title: String) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id("main-tray") {
+        let formatted = if title.trim().is_empty() {
+            None
+        } else {
+            Some(format!(" {}", title.trim()))
+        };
+        tray.set_title(formatted.as_deref())
+            .map_err(|error| format!("更新状态栏文字失败：{error}"))?;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn show_main_window_cmd(app: AppHandle, route: Option<String>) {
+    show_main_window(&app);
+    if let Some(r) = route {
+        let _ = app.emit("sandglass:navigate", r);
+    }
+}
+
+#[tauri::command]
+pub fn hide_popover_cmd(app: AppHandle) {
+    if let Some(popover) = app.get_webview_window("popover") {
+        let _ = popover.hide();
+    }
 }
 
 #[tauri::command]
@@ -108,20 +192,63 @@ pub fn open_data_directory(app: AppHandle) -> Result<(), String> {
         .map_err(|error| format!("无法打开应用数据目录：{error}"))
 }
 
+#[tauri::command]
+pub fn open_local_path_cmd(path: String) -> Result<(), String> {
+    let trimmed = path.trim();
+    if trimmed.is_empty() {
+        return Err("路径为空".to_string());
+    }
+
+    let expanded = if let Some(rest) = trimmed.strip_prefix("~/") {
+        let home = std::env::var("HOME").map_err(|_| "无法解析当前用户主目录".to_string())?;
+        std::path::PathBuf::from(home).join(rest)
+    } else if trimmed == "~" {
+        let home = std::env::var("HOME").map_err(|_| "无法解析当前用户主目录".to_string())?;
+        std::path::PathBuf::from(home)
+    } else {
+        std::path::PathBuf::from(trimmed)
+    };
+
+    if !expanded.exists() {
+        return Err(format!("本机未找到该路径：{}", expanded.display()));
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(&expanded)
+            .spawn()
+            .map_err(|error| format!("打开路径失败：{error}"))?;
+        Ok(())
+    }
+
+    #[cfg(not(target_os = "macos"))]
+    {
+        let _ = expanded;
+        Err("当前平台暂未配置本地路径打开器".to_string())
+    }
+}
+
 pub fn handle_window_event(window: &tauri::Window, event: &WindowEvent) {
-    if let WindowEvent::CloseRequested { api, .. } = event {
-        if window
-            .state::<DesktopState>()
-            .close_to_tray
-            .load(Ordering::Relaxed)
-            && !window
+    match event {
+        WindowEvent::CloseRequested { api, .. } if window.label() == "main" => {
+            if window
                 .state::<DesktopState>()
-                .is_quitting
+                .close_to_tray
                 .load(Ordering::Relaxed)
-        {
-            api.prevent_close();
+                && !window
+                    .state::<DesktopState>()
+                    .is_quitting
+                    .load(Ordering::Relaxed)
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        }
+        WindowEvent::Focused(false) if window.label() == "popover" => {
             let _ = window.hide();
         }
+        _ => {}
     }
 }
 

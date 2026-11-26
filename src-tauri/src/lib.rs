@@ -20,11 +20,15 @@ pub fn run() {
             database::execute_transaction,
             desktop::get_close_to_tray,
             desktop::set_close_to_tray,
-            desktop::open_data_directory
+            desktop::set_tray_title,
+            desktop::show_main_window_cmd,
+            desktop::hide_popover_cmd,
+            desktop::open_data_directory,
+            desktop::open_local_path_cmd
         ])
         .on_window_event(desktop::handle_window_event)
         .build(tauri::generate_context!())
-        .expect("failed to build Research Workbench");
+        .expect("failed to build Sandglass");
 
     app.run(desktop::handle_run_event);
 }

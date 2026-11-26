@@ -1,28 +1,43 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Research Workbench",
-  "version": "1.0.11",
-  "identifier": "com.researchworkbench.desktop",
+  "productName": "Sandglass",
+  "version": "2.0.0",
+  "identifier": "com.sandglass.workbench",
   "build": {
-    "beforeDevCommand": "pnpm dev",
-    "beforeBuildCommand": "pnpm build",
+    "beforeDevCommand": "npm run dev",
+    "beforeBuildCommand": "npm run build",
     "devUrl": "http://localhost:1430",
     "frontendDist": "../dist"
   },
   "app": {
+    "macOSPrivateApi": true,
     "windows": [
       {
         "label": "main",
-        "title": "Research Workbench",
+        "title": "流沙 · Sandglass",
         "width": 1280,
-        "height": 820,
-        "minWidth": 960,
+        "height": 840,
+        "minWidth": 980,
         "minHeight": 640,
         "resizable": true,
         "fullscreen": false,
         "decorations": true,
         "hiddenTitle": true,
         "titleBarStyle": "Overlay"
+      },
+      {
+        "label": "popover",
+        "title": "Sandglass Quick Panel",
+        "url": "index.html?window=popover",
+        "width": 384,
+        "height": 520,
+        "resizable": false,
+        "visible": false,
+        "decorations": false,
+        "transparent": true,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "shadow": true
       }
     ],
     "security": {
@@ -34,8 +49,8 @@
     "targets": ["app", "dmg"],
     "icon": ["icons/icon.icns"],
     "category": "Productivity",
-    "shortDescription": "Local-first research task and graduate life workbench",
-    "longDescription": "A local-first workbench for research projects, tasks, schedules, and notes.",
+    "shortDescription": "Local-first macOS execution, telemetry, and daily review workbench",
+    "longDescription": "Sandglass is a local-first macOS workbench for project execution, live focus telemetry, elastic status bar tracking, and daily review.",
     "macOS": {
       "signingIdentity": "-",
       "hardenedRuntime": false

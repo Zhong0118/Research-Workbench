@@ -1,9 +1,10 @@
 node_modules/
 dist/
 release/
+src-tauri/target/
+.oil-ui/
 .cargo-home/
 .pnpm-store/
-src-tauri/target/
 shots/
 playwright-report/
 test-results/

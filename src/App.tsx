@@ -1,83 +1,480 @@
-import { useEffect, useState } from 'react';
-import { useShallow } from 'zustand/react/shallow';
-import { useStore } from './stores';
-import { Sidebar } from './components/Sidebar';
-import { TitleBar } from './components/TitleBar';
-import { TopBar } from './components/TopBar';
-import { Dashboard } from './components/Dashboard';
-import { RecordsView } from './components/RecordsView';
-import { TodoView } from './components/TodoView';
-import { ScheduleView } from './components/ScheduleView';
-import { SettingsView } from './components/SettingsView';
-import { GlobalSearchResults } from './components/GlobalSearchResults';
-import { EditorModal } from './components/EditorModal';
-import { ConfirmDialog, type ConfirmState } from './components/ConfirmDialog';
-import { EDITOR_EVENT, type EditorRequest } from './editorBus';
-import { CONFIRM_EVENT, type ConfirmRequest } from './confirmBus';
-import { AppStartup } from './components/AppStartup';
-import { useAppearance } from './features/theme/useAppearance';
-import { useNativeReminders } from './features/notifications/useNativeReminders';
+import { useEffect, useMemo, useState } from 'react';
+import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
+import {
+  Search,
+  BarChart3,
+  FolderKanban,
+  Calendar,
+  FileText,
+  Settings,
+  Sun,
+  Moon,
+  Maximize2,
+  Plus,
+} from 'lucide-react';
+import { MOTIFS } from './domain/motifs';
+import { buildElasticStatusBarText, computeTodayStats, computeWeeklyTelemetry } from './domain/telemetry';
+import type { NavView } from './domain/types';
+import { desktopBridge } from './platform/desktop';
+import { useSandglassStore } from './store/useSandglassStore';
+import { formatFriendlyDate, formatHoursShort, todayIso } from './utils/date';
+import { MotifIcon } from './components/AmbientEmblem';
+import { PixelMeter } from './components/PixelMeter';
+import { SandBurstEffect } from './components/SandBurstEffect';
+import { HyperfocusOverlay } from './components/HyperfocusOverlay';
+import { CommandPalette } from './components/CommandPalette';
+import { TaskDialog } from './components/TaskDialog';
+import { PopoverApp } from './components/PopoverApp';
+import { TodayView } from './views/TodayView';
+import { TelemetryView } from './views/TelemetryView';
+import { ProjectsView } from './views/ProjectsView';
+import { CalendarView } from './views/CalendarView';
+import { NotesView } from './views/NotesView';
+import { SettingsView } from './views/SettingsView';
 
-function WorkbenchApp() {
-  const { view, types, settings, search } = useStore(
-    useShallow((state) => ({ view: state.view, types: state.types, settings: state.settings, search: state.search })),
-  );
-  const [editor, setEditor] = useState<EditorRequest | null>(null);
-  const [confirm, setConfirm] = useState<ConfirmState | null>(null);
-  useAppearance(settings?.theme ?? 'system', settings?.motion ?? 'system');
-  useNativeReminders();
-
-  useEffect(() => {
-    const handler = (e: Event) => setEditor((e as CustomEvent<EditorRequest>).detail ?? {});
-    window.addEventListener(EDITOR_EVENT, handler);
-    return () => window.removeEventListener(EDITOR_EVENT, handler);
-  }, []);
-
-  useEffect(() => {
-    const handler = (e: Event) => {
-      const detail = (e as CustomEvent<ConfirmRequest>).detail;
-      setConfirm(detail as ConfirmState);
-    };
-    window.addEventListener(CONFIRM_EVENT, handler);
-    return () => window.removeEventListener(CONFIRM_EVENT, handler);
-  }, []);
-
-  const type = types.find((t) => t.id === view);
-
-  return (
-    <div className="app">
-      <TitleBar />
-      <div className="app-body">
-        <Sidebar />
-        <div className="main">
-          <TopBar />
-          <main className="content">
-            {search.trim() ? (
-              <GlobalSearchResults />
-            ) : view === 'settings' ? (
-              <SettingsView />
-            ) : view === 'dashboard' || !type ? (
-              <Dashboard />
-            ) : type.kind === 'todo' ? (
-              <TodoView typeId={type.id} />
-            ) : type.kind === 'schedule' ? (
-              <ScheduleView typeId={type.id} />
-            ) : (
-              <RecordsView typeId={type.id} />
-            )}
-          </main>
-        </div>
-      </div>
-      {editor && <EditorModal request={editor} onClose={() => setEditor(null)} />}
-      {confirm && <ConfirmDialog state={confirm} onClose={() => setConfirm(null)} />}
-    </div>
-  );
+function resolveTheme(mode: 'system' | 'light' | 'dark'): 'light' | 'dark' {
+  if (mode === 'light' || mode === 'dark') return mode;
+  if (typeof window !== 'undefined' && window.matchMedia?.('(prefers-color-scheme: dark)').matches) {
+    return 'dark';
+  }
+  return 'light';
 }
 
 export default function App() {
+  const {
+    phase,
+    error,
+    projects,
+    tasks,
+    focusSessions,
+    settings,
+    view,
+    timer,
+    toast,
+    sandBurstTick,
+    hydrate,
+    tickFocus,
+    setView,
+    setHyperfocusOpen,
+    setCmdkOpen,
+    openTaskDialog,
+    updateSettings,
+  } = useSandglassStore();
+
+  const [popoverPreviewOpen, setPopoverPreviewOpen] = useState(false);
+
+  const isPopoverWindow = useMemo(() => {
+    if (typeof window === 'undefined') return false;
+    return new URLSearchParams(window.location.search).get('window') === 'popover';
+  }, []);
+
+  useEffect(() => {
+    void hydrate();
+  }, [hydrate]);
+
+  // Live 1-second focus timer tick
+  useEffect(() => {
+    if (!timer.running) return;
+    const id = window.setInterval(() => tickFocus(), 1000);
+    return () => window.clearInterval(id);
+  }, [tickFocus, timer.running]);
+
+  // Listen for Tauri tray menu navigation & cross-window state sync
+  useEffect(() => {
+    let unlistenNav = () => {};
+    let unlistenSync = () => {};
+    void desktopBridge.listenNavigate((route) => {
+      if (route === 'hyperfocus') setHyperfocusOpen(true);
+      else if (route === 'telemetry') setView('telemetry');
+      else if (route === 'today') setView('today');
+    }).then((fn) => {
+      unlistenNav = fn;
+    });
+    void desktopBridge.listenStateSync(() => {
+      void hydrate();
+    }).then((fn) => {
+      unlistenSync = fn;
+    });
+    return () => {
+      unlistenNav();
+      unlistenSync();
+    };
+  }, [hydrate, setHyperfocusOpen, setView]);
+
+  // Apply theme & motif attributes to <html>
+  useEffect(() => {
+    const apply = () => {
+      document.documentElement.dataset.theme = resolveTheme(settings.themeMode);
+      document.documentElement.dataset.motif = settings.motif;
+    };
+    apply();
+    if (settings.themeMode === 'system' && window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      mq.addEventListener('change', apply);
+      return () => mq.removeEventListener('change', apply);
+    }
+  }, [settings.motif, settings.themeMode]);
+
+  useEffect(() => {
+    if (isPopoverWindow) document.body.classList.add('popover-mode');
+    return () => document.body.classList.remove('popover-mode');
+  }, [isPopoverWindow]);
+
+  const motif = MOTIFS[settings.motif];
+  const todayStats = useMemo(
+    () => computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours),
+    [focusSessions, projects, settings.dailyGoalHours, tasks],
+  );
+  const weekly = useMemo(() => computeWeeklyTelemetry(tasks, focusSessions), [focusSessions, tasks]);
+  const statusText = useMemo(
+    () => buildElasticStatusBarText(settings, timer, todayStats, projects, tasks),
+    [projects, settings, tasks, timer, todayStats],
+  );
+
+  if (phase === 'loading') {
+    return (
+      <div className="flex h-full items-center justify-center text-sm" style={{ color: 'var(--ink-muted)' }}>
+        正在加载工作台…
+      </div>
+    );
+  }
+
+  if (phase === 'error') {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center">
+        <h1 className="text-base font-bold">数据加载异常</h1>
+        <p className="text-xs" style={{ color: 'var(--ink-muted)' }}>{error}</p>
+        <button
+          onClick={() => void hydrate()}
+          className="rounded-xl px-4 py-2 text-xs font-semibold text-white"
+          style={{ background: 'var(--accent)' }}
+        >
+          重新加载
+        </button>
+      </div>
+    );
+  }
+
+  const reducedMotionSetting =
+    settings.motion === 'reduce' ? 'always' : settings.motion === 'full' ? 'never' : 'user';
+
+  if (isPopoverWindow) {
+    return (
+      <MotionConfig reducedMotion={reducedMotionSetting}>
+        <div className="h-full w-full p-1">
+          <PopoverApp />
+        </div>
+      </MotionConfig>
+    );
+  }
+
+  const navItems: Array<{
+    key: NavView;
+    label: string;
+    icon: React.ReactNode;
+    badge?: number;
+  }> = [
+    {
+      key: 'today',
+      label: '总览与推进',
+      icon: <MotifIcon motif={settings.motif} size={16} />,
+      badge: projects.filter((p) => p.status === 'active').length,
+    },
+    {
+      key: 'projects',
+      label: '项目工作台',
+      icon: <FolderKanban size={16} />,
+      badge: projects.filter((p) => p.status !== 'done').length,
+    },
+    {
+      key: 'calendar',
+      label: '甘特时间轴',
+      icon: <Calendar size={16} />,
+    },
+    {
+      key: 'telemetry',
+      label: '复盘与档案',
+      icon: <BarChart3 size={16} />,
+    },
+    {
+      key: 'notes',
+      label: '笔记',
+      icon: <FileText size={16} />,
+    },
+    {
+      key: 'settings',
+      label: '设置',
+      icon: <Settings size={16} />,
+    },
+  ];
+
+  const pageMeta: Record<NavView, [string, string]> = {
+    today: ['总览与推进', `${formatFriendlyDate(todayIso())} · 多项目轨道与交付主控台`],
+    projects: [
+      '项目工作台',
+      '阶段任务看板 · 交付物验收 · 本地路径与外部链接现场',
+    ],
+    calendar: ['甘特时间轴', '计划阶段横条 × 真实投入点阵 · 点击阶段条直接写总结'],
+    telemetry: ['复盘与档案', '专注分布、阶段性总结档案与汇报导出'],
+    notes: ['笔记', 'Markdown 双栏记录与实验/文献摘录'],
+    settings: ['设置', 'macOS 状态栏、主题与本地备份'],
+  };
+
   return (
-    <AppStartup>
-      <WorkbenchApp />
-    </AppStartup>
+    <MotionConfig reducedMotion={reducedMotionSetting}>
+      <div className="bg-dot-grid grid h-screen min-h-0 w-full grid-cols-[224px_minmax(0,1fr)] overflow-hidden">
+        {/* ==================== LEFT SIDEBAR ==================== */}
+        <aside
+          className="flex h-screen min-h-0 flex-col overflow-hidden px-3 pb-3.5 pt-3 select-none"
+          style={{
+            background: 'var(--bg-sidebar)',
+            borderRight: '1px solid var(--hairline-strong)',
+          }}
+        >
+          {/* macOS traffic light drag spacer + Studio Brand Lockup */}
+          <div
+            data-tauri-drag-region
+            className="mb-3 flex h-8 items-center justify-end pr-1"
+          >
+            <div className="flex items-center gap-2">
+              <img
+                src="./app-icon.png"
+                alt="Sandglass"
+                className="h-6 w-6 rounded-[5px] object-cover"
+              />
+              <span className="text-[13.5px] font-bold tracking-tight">
+                {motif.name} · {motif.english}
+              </span>
+            </div>
+          </div>
+
+          {/* ⌘K Search Trigger */}
+          <button
+            onClick={() => setCmdkOpen(true)}
+            className="px-btn mb-4 flex h-8.5 w-full items-center gap-2 rounded-[6px] px-2.5 text-xs font-medium"
+            style={{
+              background: 'var(--bg-surface)',
+              color: 'var(--ink-muted)',
+            }}
+          >
+            <Search size={14} />
+            <span>搜索或命令</span>
+            <span
+              className="font-mono-num ml-auto rounded-[4px] px-1.5 py-0.5 text-[11px]"
+              style={{ background: 'var(--bg-window)' }}
+            >
+              ⌘K
+            </span>
+          </button>
+
+          {/* Morph-Animated Nav List */}
+          <nav className="flex flex-col gap-0.5" aria-label="主导航">
+            {navItems.map((item) => {
+              const active = view === item.key;
+              return (
+                <button
+                  key={item.key}
+                  data-nav={item.key}
+                  onClick={() => setView(item.key)}
+                  className="relative flex h-9 items-center gap-2.5 rounded-[6px] px-2.5 text-left text-[13.5px] font-medium transition-colors"
+                  style={{
+                    color: active ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                    fontWeight: active ? 600 : 500,
+                  }}
+                >
+                  {active && (
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                      className="absolute inset-0 rounded-[6px]"
+                      style={{
+                        background: 'var(--bg-surface)',
+                        border: '1px solid var(--hairline-strong)',
+                        boxShadow: 'var(--shadow-card)',
+                      }}
+                    />
+                  )}
+                  <span className="relative z-10" style={{ color: active ? 'var(--accent)' : 'currentColor' }}>
+                    {item.icon}
+                  </span>
+                  <span className="relative z-10 flex-1 truncate">{item.label}</span>
+                  {item.badge !== undefined && item.badge > 0 && (
+                    <span
+                      className="font-mono-num relative z-10 rounded-[4px] px-1.5 py-0.5 text-[11px] font-semibold"
+                      style={{
+                        background: active ? 'var(--accent-soft)' : 'var(--badge-bg)',
+                        color: active ? 'var(--accent-ink)' : 'var(--ink-muted)',
+                      }}
+                    >
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Sidebar Bottom: Daily Focus Progress (Segmented Pixel Blocks) */}
+          <div
+            className="mt-auto rounded-[8px] p-3"
+            style={{
+              background: 'var(--bg-surface)',
+              border: '1px solid var(--hairline-strong)',
+              boxShadow: 'var(--shadow-card)',
+            }}
+          >
+            <div className="mb-2 flex items-center justify-between text-xs" style={{ color: 'var(--ink-muted)' }}>
+              <span>今日专注</span>
+              <strong className="font-mono-num font-semibold" style={{ color: 'var(--ink-primary)' }}>
+                {formatHoursShort(todayStats.focusMinutes)} / {settings.dailyGoalHours}h
+              </strong>
+            </div>
+            <div className="mb-2">
+              {(() => {
+                const goalPct = Math.min(
+                  100,
+                  Math.round((todayStats.focusMinutes / Math.max(60, settings.dailyGoalHours * 60)) * 100),
+                );
+                const segs = todayStats.strata.map((seg, idx) => ({
+                  percent: (goalPct * seg.percent) / 100,
+                  color: idx === 0 ? 'var(--accent)' : idx === 1 ? 'var(--ink-secondary)' : '#0284C7',
+                }));
+                return <PixelMeter blocks={16} height={7} segments={segs} />;
+              })()}
+            </div>
+            <div className="font-mono-num flex items-center justify-between text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              <span>STREAK {weekly.streakDays}D</span>
+              <span>GRADE {todayStats.grade}</span>
+            </div>
+          </div>
+        </aside>
+
+        {/* ==================== MAIN WORKSPACE COLUMN ==================== */}
+        <div className="flex h-screen min-h-0 min-w-0 flex-col overflow-hidden">
+          <header
+            data-tauri-drag-region
+            className="flex h-14 shrink-0 items-center justify-between gap-4 px-6"
+          >
+            <div className="flex min-w-0 items-baseline gap-3">
+              <h1 className="text-lg font-bold tracking-tight">{pageMeta[view][0]}</h1>
+              <span className="font-mono-num hidden truncate text-xs sm:inline" style={{ color: 'var(--ink-muted)' }}>
+                {pageMeta[view][1]}
+              </span>
+            </div>
+
+            <div className="flex shrink-0 items-center gap-2">
+              {/* Live Elastic Status Bar Pill */}
+              <button
+                onClick={() => setPopoverPreviewOpen((v) => !v)}
+                title="预览 macOS 状态栏下拉面板"
+                className="px-btn font-mono-num hidden h-8 items-center gap-2 rounded-[6px] px-2.5 text-xs font-medium md:inline-flex"
+                style={{
+                  background: popoverPreviewOpen ? 'var(--accent)' : 'var(--bg-surface)',
+                  color: popoverPreviewOpen ? '#FFFFFF' : 'var(--accent-ink)',
+                }}
+              >
+                <MotifIcon motif={settings.motif} size={13} />
+                <span className="max-w-[290px] truncate">{statusText || motif.name}</span>
+              </button>
+
+              <button
+                onClick={() =>
+                  void updateSettings({
+                    themeMode: resolveTheme(settings.themeMode) === 'dark' ? 'light' : 'dark',
+                  })
+                }
+                className="px-btn flex h-8 w-8 items-center justify-center rounded-[6px]"
+                style={{ background: 'var(--bg-surface)' }}
+                aria-label="切换明暗主题"
+              >
+                {resolveTheme(settings.themeMode) === 'dark' ? <Sun size={15} /> : <Moon size={15} />}
+              </button>
+
+              {view !== 'today' && (
+                <button
+                  onClick={() => setHyperfocusOpen(true)}
+                  className="px-btn flex h-8 items-center gap-1.5 rounded-[6px] px-3 text-xs font-medium"
+                  style={{ background: 'var(--bg-surface)' }}
+                >
+                  <Maximize2 size={13} />
+                  全屏专注
+                </button>
+              )}
+
+              <button
+                onClick={() => openTaskDialog()}
+                className="px-btn flex h-8 items-center gap-1 rounded-[6px] px-3 text-xs font-semibold"
+                style={{
+                  background: 'var(--bg-surface)',
+                  color: 'var(--ink-primary)',
+                }}
+              >
+                <Plus size={14} />
+                新建任务
+              </button>
+            </div>
+          </header>
+
+          {/* Active View Canvas */}
+          <main className="flex-1 overflow-y-auto px-6 pb-6 pt-1">
+            <AnimatePresence mode="wait">
+              <div key={view}>
+                {view === 'today' && <TodayView />}
+                {view === 'telemetry' && <TelemetryView />}
+                {view === 'projects' && <ProjectsView />}
+                {view === 'calendar' && <CalendarView />}
+                {view === 'notes' && <NotesView />}
+                {view === 'settings' && <SettingsView />}
+              </div>
+            </AnimatePresence>
+          </main>
+        </div>
+      </div>
+
+      {/* In-Window Popover Preview */}
+      <AnimatePresence>
+        {popoverPreviewOpen && (
+          <>
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setPopoverPreviewOpen(false)}
+              className="fixed inset-0 z-40 bg-slate-950/20 backdrop-blur-[1px]"
+            />
+            <div className="fixed right-6 top-14 z-50 h-[490px] w-[376px]">
+              <PopoverApp onClosePreview={() => setPopoverPreviewOpen(false)} />
+            </div>
+          </>
+        )}
+      </AnimatePresence>
+
+      {/* Centered Task Create / Edit Dialog */}
+      <TaskDialog />
+
+      {/* Full-Screen Focus Overlay */}
+      <HyperfocusOverlay />
+
+      {/* ⌘K Command Palette */}
+      <CommandPalette />
+
+      {/* Task Completion Burst Effect */}
+      <SandBurstEffect triggerKey={sandBurstTick} />
+
+      {/* Toast Feedback */}
+      <AnimatePresence>
+        {toast && (
+          <motion.div
+            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 12, scale: 0.96 }}
+            className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-xl px-4 py-2 text-xs font-semibold text-white"
+            style={{ background: '#0F172A', boxShadow: 'var(--shadow-float)' }}
+          >
+            {toast}
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </MotionConfig>
   );
 }

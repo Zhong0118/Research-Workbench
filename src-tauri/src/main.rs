@@ -1,5 +1,5 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 fn main() {
-    research_workbench_lib::run();
+    sandglass_lib::run()
 }

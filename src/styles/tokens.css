@@ -1,0 +1,150 @@
+:root,
+html[data-theme='light'] {
+  --bg-window: #f5f6f8;
+  --bg-sidebar: #eceef2;
+  --bg-surface: #ffffff;
+  --bg-elevated: #f9fafb;
+  --bg-hover: #edf1f7;
+  --bg-popover: rgba(255, 255, 255, 0.98);
+  --bg-chamber: #0e131f;
+
+  --dot-color: rgba(15, 23, 42, 0.085);
+  --dot-inactive: rgba(15, 23, 42, 0.075);
+
+  --ink-primary: #0f172a;
+  --ink-secondary: #334155;
+  --ink-muted: #526071;
+  --ink-on-dark: #f8fafc;
+  --ink-on-dark-muted: #cbd5e1;
+  --ink-on-dark-accent: #93c5fd;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: #e8f0fe;
+  --accent-soft-hover: #dbeafe;
+  --accent-ink: #1d4ed8;
+
+  --danger: #b91c1c;
+  --danger-soft: #fef2f2;
+  --success: #047857;
+  --success-soft: #ecfdf5;
+  --warning: #b45309;
+  --warning-soft: #fffbeb;
+
+  --hairline: rgba(15, 23, 42, 0.09);
+  --hairline-strong: rgba(15, 23, 42, 0.16);
+  --badge-bg: rgba(15, 23, 42, 0.06);
+
+  --heat-0: #e5e8ef;
+  --heat-1: #bfdbfe;
+  --heat-2: #60a5fa;
+  --heat-3: #2563eb;
+  --heat-4: #0f172a;
+
+  /* Crisp mechanical offset shadows instead of foggy SaaS blur */
+  --shadow-card: 0 2px 0 rgba(15, 23, 42, 0.05);
+  --shadow-btn: 0 2px 0 rgba(15, 23, 42, 0.12);
+  --shadow-chamber: 0 3px 0 rgba(15, 23, 42, 0.22);
+  --shadow-float: 0 18px 42px -12px rgba(15, 23, 42, 0.26), 0 3px 0 rgba(15, 23, 42, 0.09);
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 10px;
+
+  --font-sans: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Inter',
+    'PingFang SC', 'Hiragino Sans GB', sans-serif;
+  --font-mono: 'SF Mono', ui-monospace, Menlo, monospace;
+
+  --dur-fast: 110ms;
+  --dur-base: 190ms;
+  --dur-slow: 300ms;
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+html[data-theme='dark'] {
+  --bg-window: #0b0e15;
+  --bg-sidebar: #0e121b;
+  --bg-surface: #131823;
+  --bg-elevated: #171e2c;
+  --bg-hover: #1d2638;
+  --bg-popover: rgba(17, 22, 33, 0.98);
+  --bg-chamber: #0d121d;
+
+  --dot-color: rgba(148, 163, 184, 0.1);
+  --dot-inactive: rgba(148, 163, 184, 0.12);
+
+  --ink-primary: #f1f5f9;
+  --ink-secondary: #cbd5e1;
+  --ink-muted: #94a3b8;
+  --ink-on-dark: #f8fafc;
+  --ink-on-dark-muted: #cbd5e1;
+  --ink-on-dark-accent: #93c5fd;
+
+  --accent: #2563eb;
+  --accent-hover: #1d4ed8;
+  --accent-soft: rgba(59, 130, 246, 0.16);
+  --accent-soft-hover: rgba(59, 130, 246, 0.26);
+  --accent-ink: #93c5fd;
+
+  --danger: #fca5a5;
+  --danger-soft: rgba(220, 38, 38, 0.2);
+  --success: #6ee7b7;
+  --success-soft: rgba(16, 185, 129, 0.18);
+  --warning: #fcd34d;
+  --warning-soft: rgba(217, 119, 6, 0.2);
+
+  --hairline: rgba(148, 163, 184, 0.14);
+  --hairline-strong: rgba(148, 163, 184, 0.24);
+  --badge-bg: rgba(148, 163, 184, 0.14);
+
+  --heat-0: #1c2434;
+  --heat-1: #1e3a8a;
+  --heat-2: #2563eb;
+  --heat-3: #60a5fa;
+  --heat-4: #f1f5f9;
+
+  --shadow-card: 0 2px 0 rgba(0, 0, 0, 0.42);
+  --shadow-btn: 0 2px 0 rgba(0, 0, 0, 0.52);
+  --shadow-chamber: 0 3px 0 rgba(0, 0, 0, 0.56);
+  --shadow-float: 0 24px 56px -12px rgba(0, 0, 0, 0.72), 0 3px 0 rgba(0, 0, 0, 0.55);
+}
+
+/* Sub-skin accents: Tide (潮汐) & Meridian (星轨) staying strictly within White / Black / Blue */
+html[data-motif='tide'][data-theme='light'] {
+  --accent: #0369a1;
+  --accent-hover: #075985;
+  --accent-soft: #e0f2fe;
+  --accent-soft-hover: #bae6fd;
+  --accent-ink: #0369a1;
+  --bg-chamber: #0a1926;
+  --ink-on-dark-accent: #7dd3fc;
+}
+
+html[data-motif='tide'][data-theme='dark'] {
+  --accent: #0ea5e9;
+  --accent-hover: #0284c7;
+  --accent-soft: rgba(56, 189, 248, 0.16);
+  --accent-ink: #7dd3fc;
+  --bg-chamber: #0a1926;
+  --ink-on-dark-accent: #7dd3fc;
+}
+
+html[data-motif='meridian'][data-theme='light'] {
+  --accent: #1d4ed8;
+  --accent-hover: #1e40af;
+  --accent-soft: #e6eeff;
+  --accent-soft-hover: #d3e0ff;
+  --accent-ink: #1e40af;
+  --bg-chamber: #0c1020;
+  --ink-on-dark-accent: #a5b4fc;
+}
+
+html[data-motif='meridian'][data-theme='dark'] {
+  --accent: #4f46e5;
+  --accent-hover: #4338ca;
+  --accent-soft: rgba(99, 102, 241, 0.2);
+  --accent-ink: #a5b4fc;
+  --bg-chamber: #0c1020;
+  --ink-on-dark-accent: #a5b4fc;
+}
