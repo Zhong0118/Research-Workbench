@@ -12,6 +12,7 @@ import {
   Check,
   Trash2,
   Columns3,
+  ChevronDown,
 } from 'lucide-react';
 import {
   TASK_BOARD_LABEL,
@@ -72,6 +73,7 @@ export function TaskDialog() {
   const [isFocus, setIsFocus] = useState<boolean>(true);
   const [subtasks, setSubtasks] = useState<Subtask[]>([]);
   const [newSubText, setNewSubText] = useState('');
+  const [showMore, setShowMore] = useState(false);
   const [activePopover, setActivePopover] = useState<'project' | 'milestone' | 'deliverable' | 'schedule' | null>(null);
 
   useEffect(() => {
@@ -227,7 +229,7 @@ export function TaskDialog() {
         <div className="flex items-center justify-between px-6 pb-2 pt-5">
           <div className="flex items-center gap-2">
             <span className="font-mono-num text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-              {editingTask ? 'EDIT TASK' : 'NEW TASK'}
+              {editingTask ? '编辑任务' : '新建任务'}
             </span>
             {editingTask && editingTask.deferCount >= 3 && (
               <span
@@ -256,7 +258,7 @@ export function TaskDialog() {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder="具体执行任务名称（如：跑完 4-step 消融实验 / 完成 RBAC 单测）"
-            className="w-full bg-transparent text-[18px] font-bold tracking-tight outline-none focus-visible:outline-none"
+            className="sg-display w-full bg-transparent text-[19px] tracking-tight outline-none focus-visible:outline-none"
             style={{ color: 'var(--ink-primary)' }}
           />
 
@@ -536,30 +538,6 @@ export function TaskDialog() {
             className="mt-5 flex flex-col gap-3 pt-4 text-xs"
             style={{ borderTop: '1px solid var(--hairline)' }}
           >
-            {/* Board Column Status */}
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--ink-muted)' }}>
-                <Columns3 size={13} />
-                看板状态
-              </span>
-              <div className="flex gap-1.5">
-                {BOARD_STATUSES.map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setBoardStatus(st)}
-                    className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
-                    style={{
-                      background: boardStatus === st ? 'var(--accent-soft)' : 'var(--bg-window)',
-                      color: boardStatus === st ? 'var(--accent-ink)' : 'var(--ink-secondary)',
-                    }}
-                  >
-                    {TASK_BOARD_LABEL[st]}
-                  </button>
-                ))}
-              </div>
-            </div>
-
             {/* Due Date */}
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--ink-muted)' }}>
@@ -622,6 +600,50 @@ export function TaskDialog() {
               </div>
             </div>
 
+            {/* 低频属性：默认收起，只显示摘要 */}
+            <button
+              type="button"
+              onClick={() => setShowMore((v) => !v)}
+              aria-expanded={showMore}
+              className="flex items-center justify-between gap-2 py-0.5 text-left"
+              style={{ color: 'var(--ink-muted)' }}
+            >
+              <span className="flex items-center gap-1.5 font-medium">
+                <ChevronDown size={13} className={`transition-transform ${showMore ? '' : '-rotate-90'}`} />
+                更多属性
+              </span>
+              {!showMore && (
+                <span className="font-mono-num truncate text-[11px]">
+                  {TASK_BOARD_LABEL[boardStatus]} · 预估 {estimatedMinutes}m · {RECURRENCES.find((x) => x.key === recurrence)?.label}
+                </span>
+              )}
+            </button>
+            {showMore && (
+              <>
+            {/* Board Column Status */}
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--ink-muted)' }}>
+                <Columns3 size={13} />
+                看板状态
+              </span>
+              <div className="flex gap-1.5">
+                {BOARD_STATUSES.map((st) => (
+                  <button
+                    key={st}
+                    type="button"
+                    onClick={() => setBoardStatus(st)}
+                    className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
+                    style={{
+                      background: boardStatus === st ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      color: boardStatus === st ? 'var(--accent-ink)' : 'var(--ink-secondary)',
+                    }}
+                  >
+                    {TASK_BOARD_LABEL[st]}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="flex items-center gap-1.5 font-medium" style={{ color: 'var(--ink-muted)' }}>
                 <Clock size={13} />
@@ -667,6 +689,8 @@ export function TaskDialog() {
                 ))}
               </div>
             </div>
+              </>
+            )}
           </div>
 
           {/* Subtasks */}
@@ -789,7 +813,7 @@ export function TaskDialog() {
             <button
               type="button"
               onClick={() => void handleSave()}
-              className="px-btn-primary rounded-[var(--radius-sm)] px-4 py-1.5 text-xs font-semibold text-[var(--on-accent)]"
+              className="px-btn-primary rounded-[var(--radius-btn)] px-4 py-1.5 text-xs font-semibold"
               style={{ background: 'var(--accent)' }}
             >
               {editingTask ? '保存修改' : '创建任务'}

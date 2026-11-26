@@ -539,7 +539,8 @@ export default function App() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setPopoverPreviewOpen(false)}
-              className="fixed inset-0 z-40 bg-slate-950/20 backdrop-blur-[1px]"
+              className="fixed inset-0 z-40 backdrop-blur-[1px]"
+              style={{ background: 'color-mix(in srgb, var(--bg-chamber) 20%, transparent)' }}
             />
             <div className="fixed right-6 top-14 z-50 h-[490px] w-[376px]">
               <PopoverApp onClosePreview={() => setPopoverPreviewOpen(false)} />

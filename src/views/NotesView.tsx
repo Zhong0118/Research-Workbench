@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -28,11 +28,25 @@ export function NotesView() {
   const [selectedId, setSelectedId] = useState<string | null>(notes[0]?.id ?? null);
   const [editorMode, setEditorMode] = useState<'split' | 'edit' | 'preview'>('split');
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
+  const [query, setQuery] = useState('');
+  const pendingNoteId = useSandglassStore((st) => st.pendingNoteId);
+  const consumePendingNote = useSandglassStore((st) => st.consumePendingNote);
+  useEffect(() => {
+    if (!pendingNoteId) return;
+    setSelectedId(pendingNoteId);
+    setFilter('all');
+    setQuery('');
+    consumePendingNote();
+  }, [consumePendingNote, pendingNoteId]);
 
-  const filtered = useMemo(
-    () => (filter === 'all' ? notes : notes.filter((n) => n.template === filter)),
-    [filter, notes],
-  );
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return notes
+      .filter((n) => filter === 'all' || n.template === filter)
+      .filter((n) => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  }, [filter, notes, query]);
+  const projectColor = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects]);
 
   const activeNote =
     filtered.find((n) => n.id === selectedId) ?? filtered[0] ?? notes[0] ?? null;
@@ -52,17 +66,14 @@ export function NotesView() {
       className="grid h-[calc(100vh-88px)] min-h-[560px] grid-cols-1 gap-4 lg:grid-cols-[276px_minmax(0,1fr)]"
     >
       {/* Left Note Index */}
-      <aside
-        className="flex min-h-0 flex-col rounded-[var(--radius-lg)] p-4"
-        style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
-      >
+      <aside className="flex min-h-0 flex-col pt-1">
         <div className="mb-3 flex items-center justify-between gap-2">
           <select
             aria-label="按笔记模板筛选"
             value={filter}
             onChange={(e) => setFilter(e.target.value as 'all' | NoteTemplate)}
-            className="rounded-[var(--radius-lg)] px-2.5 py-1.5 text-xs font-semibold outline-none"
-            style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+            className="rounded-[var(--radius-md)] bg-transparent px-1 py-1 text-xs font-semibold outline-none"
+            style={{ color: 'var(--ink-primary)' }}
           >
             <option value="all">全部笔记 ({notes.length})</option>
             {TEMPLATES.map((t) => (
@@ -74,8 +85,8 @@ export function NotesView() {
             <motion.button
               whileTap={{ scale: 0.95 }}
               onClick={() => setCreateMenuOpen((v) => !v)}
-              className="flex h-8 items-center gap-1 rounded-[var(--radius-lg)] px-2.5 text-xs font-semibold text-[var(--on-accent)]"
-              style={{ background: 'var(--accent)' }}
+              className="flex h-7 items-center gap-1 rounded-[var(--radius-btn)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+              style={{ color: 'var(--ink-secondary)', border: '1px solid var(--hairline-strong)' }}
             >
               <Plus size={13} />
               新建
@@ -110,20 +121,37 @@ export function NotesView() {
           </div>
         </div>
 
-        <div className="flex flex-1 flex-col gap-1 overflow-y-auto">
+        <input
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          placeholder="搜索标题或正文"
+          aria-label="搜索笔记"
+          className="mb-2 rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs outline-none placeholder:text-[var(--ink-muted)]"
+          style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
+        />
+        <div className="-mx-1 flex flex-1 flex-col overflow-y-auto">
+          {filtered.length === 0 && (
+            <p className="px-2 py-6 text-xs" style={{ color: 'var(--ink-muted)' }}>
+              {query ? '没有匹配的笔记' : '还没有笔记，点「新建」选一个模板开始'}
+            </p>
+          )}
           {filtered.map((n) => {
             const isSel = activeNote?.id === n.id;
             return (
               <button
                 key={n.id}
                 onClick={() => setSelectedId(n.id)}
-                className="rounded-[var(--radius-xl)] px-3 py-2.5 text-left transition-colors"
+                className="rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-hover)]"
                 style={{
-                  background: isSel ? 'var(--accent-soft)' : 'transparent',
+                  background: isSel ? 'var(--bg-surface)' : undefined,
+                  boxShadow: isSel ? 'inset 2px 0 0 var(--accent)' : undefined,
                 }}
               >
-                <div className="truncate text-[13px] font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                  {n.title || '未命名笔记'}
+                <div className="flex items-center gap-1.5 truncate text-[13px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+                  {n.projectId && projectColor.get(n.projectId) && (
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]" style={{ background: projectColor.get(n.projectId) }} />
+                  )}
+                  <span className="truncate">{n.title || '未命名笔记'}</span>
                 </div>
                 <div className="num mt-1 flex items-center justify-between text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   <span>{NOTE_TEMPLATE_LABEL[n.template]}</span>
@@ -139,8 +167,7 @@ export function NotesView() {
 
       {/* Right Editor / Preview Canvas */}
       <div
-        className="flex flex-col rounded-[var(--radius-lg)] p-5"
-        style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', boxShadow: 'var(--shadow-card)' }}
+        className="sg-l1 flex min-h-0 flex-col p-5"
       >
         {!activeNote ? (
           <div className="flex flex-1 items-center justify-center text-sm" style={{ color: 'var(--ink-muted)' }}>
@@ -152,7 +179,7 @@ export function NotesView() {
               <input
                 value={activeNote.title}
                 onChange={(e) => void updateNote(activeNote.id, { title: e.target.value })}
-                className="min-w-0 flex-1 bg-transparent text-base font-bold outline-none"
+                className="sg-display min-w-0 flex-1 bg-transparent text-[18px] outline-none"
                 style={{ color: 'var(--ink-primary)' }}
                 placeholder="笔记标题"
               />
@@ -202,7 +229,7 @@ export function NotesView() {
             {/* Optional Literature Metadata Strip */}
             {activeNote.template === 'literature' && activeNote.literature && (
               <div
-                className="mb-3 grid grid-cols-1 gap-2 rounded-[var(--radius-xl)] p-3 text-xs md:grid-cols-4"
+                className="mb-3 grid grid-cols-1 gap-2 rounded-[var(--radius-md)] p-2 text-xs md:grid-cols-4"
                 style={{ background: 'var(--bg-window)' }}
               >
                 <input
@@ -277,14 +304,14 @@ export function NotesView() {
                   value={activeNote.content}
                   onChange={(e) => void updateNote(activeNote.id, { content: e.target.value })}
                   placeholder="支持完整 GFM Markdown 语法：标题、表格、代码块、清单与引用…"
-                  className="h-full min-h-[400px] w-full resize-none rounded-[var(--radius-xl)] p-3.5 font-mono text-[13px] leading-relaxed outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  className="h-full min-h-[400px] w-full resize-none bg-transparent p-1 font-mono text-[13px] leading-relaxed outline-none"
+                  style={{ color: 'var(--ink-primary)' }}
                 />
               )}
               {editorMode !== 'edit' && (
                 <div
-                  className="sg-prose h-full min-h-[400px] overflow-y-auto rounded-[var(--radius-xl)] p-4 text-sm"
-                  style={{ background: 'var(--bg-elevated)' }}
+                  className="sg-prose h-full min-h-[400px] overflow-y-auto px-4 py-1 text-sm"
+                  style={{ borderLeft: editorMode === 'split' ? '1px solid var(--hairline)' : undefined }}
                 >
                   <ReactMarkdown
                     remarkPlugins={[remarkGfm, remarkBreaks]}

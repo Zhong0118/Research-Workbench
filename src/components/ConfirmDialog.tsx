@@ -39,7 +39,8 @@ export function ConfirmDialog() {
           exit={{ opacity: 0 }}
           transition={{ duration: 0.12 }}
           onClick={() => resolveConfirm(false)}
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/40 p-4 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[60] flex items-center justify-center p-4 backdrop-blur-[2px]"
+          style={{ background: 'color-mix(in srgb, var(--bg-chamber) 40%, transparent)' }}
         >
           <motion.div
             role="alertdialog"

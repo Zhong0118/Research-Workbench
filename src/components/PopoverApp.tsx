@@ -115,8 +115,8 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
             className="h-12 w-12 shrink-0"
           />
           <div className="min-w-0">
-            <div className="font-mono-num truncate text-[11px] font-semibold" style={{ color: 'var(--accent-ink)' }}>
-              {focusProject ? focusProject.title : timer.running ? 'RUNNING' : 'READY'}
+            <div className="truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+              {focusProject ? focusProject.title : timer.running ? '专注中' : '准备开始'}
             </div>
             <div className="truncate text-[13px] font-semibold" style={{ color: 'var(--ink-primary)' }}>
               {focusTask ? focusTask.title : '暂无待推进任务'}
@@ -124,7 +124,7 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
           </div>
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
-          <span className="font-mono-num text-base font-bold" style={{ color: 'var(--ink-primary)' }}>
+          <span className="font-mono-num mr-1 text-[20px] tracking-tight" style={{ color: 'var(--ink-primary)' }}>
             {formatTimerMMSS(displaySec)}
           </span>
           <button
@@ -150,8 +150,8 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
       </div>
 
       {/* Today Focus List */}
-      <div className="mb-2 flex items-center justify-between px-0.5 text-xs font-semibold" style={{ color: 'var(--ink-muted)' }}>
-        <span>今日待办</span>
+      <div className="mb-1.5 flex items-center justify-between px-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+        <span className="sg-label">接下来</span>
         <span className="font-mono-num">
           {todayStats.doneCount}/{todayStats.totalCount} · {formatHoursShort(todayStats.focusMinutes)}
         </span>
@@ -197,11 +197,10 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
                 </button>
                 {proj && (
                   <span
-                    className="shrink-0 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px] font-medium"
-                    style={{ background: 'var(--bg-window)', color: 'var(--ink-muted)' }}
-                  >
-                    {proj.tag}
-                  </span>
+                    className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]"
+                    style={{ background: proj.color }}
+                    title={proj.title}
+                  />
                 )}
               </div>
             );
@@ -213,14 +212,14 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
       <form
         onSubmit={(e) => void submitCapture(e)}
         className="mb-3 rounded-[var(--radius-md)] p-1.5"
-        style={{ background: 'var(--bg-window)', border: '1px solid var(--hairline)' }}
+        style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)' }}
       >
         <div className="mb-1.5 flex gap-1 px-1">
           <button
             type="button"
             onClick={() => setCaptureKind('todo')}
             className={`rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-semibold ${
-              captureKind === 'todo' ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+              captureKind === 'todo' ? 'bg-[var(--bg-window)] text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
             }`}
           >
             记待办
@@ -229,7 +228,7 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
             type="button"
             onClick={() => setCaptureKind('win')}
             className={`rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-semibold ${
-              captureKind === 'win' ? 'bg-[var(--bg-surface)] text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
+              captureKind === 'win' ? 'bg-[var(--bg-window)] text-[var(--ink-primary)]' : 'text-[var(--ink-muted)]'
             }`}
           >
             补记已完成
@@ -245,10 +244,11 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
           />
           <button
             type="submit"
-            className="px-btn-primary h-7 rounded-[var(--radius-sm)] px-2.5 text-xs font-semibold text-[var(--on-accent)]"
-            style={{ background: 'var(--accent)' }}
+            disabled={!capture.trim()}
+            className="h-7 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)] disabled:opacity-40"
+            style={{ color: 'var(--accent-ink)' }}
           >
-            {captureKind === 'win' ? '记录' : '添加'}
+            {captureKind === 'win' ? '记录 ↵' : '添加 ↵'}
           </button>
         </div>
       </form>
@@ -277,10 +277,10 @@ export function PopoverApp({ onClosePreview }: { onClosePreview?: () => void }) 
         <div className="flex shrink-0 items-center gap-1">
           <button
             onClick={() => openMain('telemetry')}
-            className="rounded-[var(--radius-sm)] px-2 py-1 text-xs font-semibold"
-            style={{ color: 'var(--accent-ink)' }}
+            className="rounded-[var(--radius-sm)] px-2 py-1 text-xs font-medium hover:bg-[var(--bg-hover)]"
+            style={{ color: 'var(--ink-secondary)' }}
           >
-            统计
+            复盘
           </button>
           <button
             onClick={() => openMain('today')}

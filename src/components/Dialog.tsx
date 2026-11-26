@@ -41,7 +41,8 @@ export function Dialog({ open, onClose, size = 'md', ariaLabel, children }: Dial
           exit={{ opacity: 0 }}
           transition={{ duration: 0.14 }}
           onClick={onClose}
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/32 p-4 backdrop-blur-[3px]"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 backdrop-blur-[3px]"
+          style={{ background: 'color-mix(in srgb, var(--bg-chamber) 32%, transparent)' }}
         >
           <motion.div
             role="dialog"

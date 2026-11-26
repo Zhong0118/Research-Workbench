@@ -21,7 +21,7 @@
 
 /* 流沙：方角、实体微偏移、宋体标题、沉降 */
 :root,
-html[data-motif='sandglass'] {
+[data-motif='sandglass'] {
   --radius-sm: 3px;
   --radius-md: 4px;
   --radius-lg: 5px;
@@ -40,7 +40,7 @@ html[data-motif='sandglass'] {
 }
 
 /* 潮汐：大圆角、胶囊按钮、圆体、呼吸 */
-html[data-motif='tide'] {
+[data-motif='tide'] {
   --radius-sm: 7px;
   --radius-md: 10px;
   --radius-lg: 14px;
@@ -59,7 +59,7 @@ html[data-motif='tide'] {
 }
 
 /* 星轨：近直角、细线、等宽大写小标签、精确无回弹 */
-html[data-motif='meridian'] {
+[data-motif='meridian'] {
   --radius-sm: 2px;
   --radius-md: 2px;
   --radius-lg: 3px;
@@ -81,7 +81,7 @@ html[data-motif='meridian'] {
  * 2. 流沙 · Sandglass —— 暖砂纸感
  * ============================================================ */
 :root,
-html[data-motif='sandglass'][data-theme='light'] {
+[data-motif='sandglass'][data-theme='light'] {
   --bg-window: #f3eee4;
   --bg-sidebar: #ece5d7;
   --bg-surface: #fbf8f1;
@@ -138,7 +138,7 @@ html[data-motif='sandglass'][data-theme='light'] {
   --shadow-float: 0 18px 42px -14px rgba(60, 38, 15, 0.3), 0 3px 0 rgba(70, 48, 22, 0.08);
 }
 
-html[data-motif='sandglass'][data-theme='dark'] {
+[data-motif='sandglass'][data-theme='dark'] {
   --bg-window: #1a1611;
   --bg-sidebar: #15120e;
   --bg-surface: #221d16;
@@ -198,7 +198,7 @@ html[data-motif='sandglass'][data-theme='dark'] {
 /* ============================================================
  * 3. 潮汐 · Tide —— 雾白海玻璃 / 深海
  * ============================================================ */
-html[data-motif='tide'][data-theme='light'] {
+[data-motif='tide'][data-theme='light'] {
   --bg-window: #ecf3f2;
   --bg-sidebar: #e3edec;
   --bg-surface: #fbfefd;
@@ -255,7 +255,7 @@ html[data-motif='tide'][data-theme='light'] {
   --shadow-float: 0 26px 60px -22px rgba(10, 60, 70, 0.4);
 }
 
-html[data-motif='tide'][data-theme='dark'] {
+[data-motif='tide'][data-theme='dark'] {
   --bg-window: #08171e;
   --bg-sidebar: #071318;
   --bg-surface: #0e2028;
@@ -315,7 +315,7 @@ html[data-motif='tide'][data-theme='dark'] {
 /* ============================================================
  * 4. 星轨 · Meridian —— 夜空靛（深色优先）/ 天文图纸
  * ============================================================ */
-html[data-motif='meridian'][data-theme='dark'] {
+[data-motif='meridian'][data-theme='dark'] {
   --bg-window: #0a0c19;
   --bg-sidebar: #080a14;
   --bg-surface: #0f1224;
@@ -374,7 +374,7 @@ html[data-motif='meridian'][data-theme='dark'] {
   --shadow-float: 0 0 0 1px rgba(170, 182, 255, 0.2), 0 30px 70px -20px rgba(0, 0, 0, 0.9);
 }
 
-html[data-motif='meridian'][data-theme='light'] {
+[data-motif='meridian'][data-theme='light'] {
   --bg-window: #f2f2ee;
   --bg-sidebar: #eaeae4;
   --bg-surface: #fbfbf8;

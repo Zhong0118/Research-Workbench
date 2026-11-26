@@ -60,6 +60,8 @@ interface SandglassStore {
   selectedProjectId: string | null;
   /** 从首页 / 时间轴跳转到项目工作台时要带过去的阶段筛选 */
   pendingMilestoneFilter: string | null;
+  /** 从 ⌘K 打开某篇笔记 */
+  pendingNoteId: string | null;
   taskDialog: {
     open: boolean;
     taskId: string | null;
@@ -90,6 +92,8 @@ interface SandglassStore {
   setSelectedProjectId: (id: string | null) => void;
   openProject: (projectId: string, milestoneId?: string | null) => void;
   consumeMilestoneFilter: () => void;
+  openNote: (noteId: string) => void;
+  consumePendingNote: () => void;
   setHomeMode: (mode: 'calm' | 'detail') => void;
   openTaskDialog: (opts?: {
     taskId?: string | null;
@@ -191,6 +195,7 @@ interface SandglassStore {
   toggleFocusRunning: () => Promise<void>;
   /** 仅在空闲时切换模式，不会自动开始计时 */
   setTimerMode: (mode: FocusMode) => Promise<void>;
+  setPomodoroMinutes: (minutes: number) => Promise<void>;
   /** 设为专注目标：空闲时只切换目标；进行中会保存当前一轮并为新目标开始计时 */
   setFocusTarget: (taskId: string) => Promise<void>;
   logDistraction: (reason: string) => Promise<void>;
@@ -333,6 +338,7 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
   cmdkOpen: false,
   selectedProjectId: null,
   pendingMilestoneFilter: null,
+  pendingNoteId: null,
   taskDialog: {
     open: false,
     taskId: null,
@@ -440,6 +446,8 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
   openProject: (projectId, milestoneId = null) =>
     set({ selectedProjectId: projectId, pendingMilestoneFilter: milestoneId, view: 'projects' }),
   consumeMilestoneFilter: () => set({ pendingMilestoneFilter: null }),
+  openNote: (noteId) => set({ pendingNoteId: noteId, view: 'notes' }),
+  consumePendingNote: () => set({ pendingNoteId: null }),
   setHomeMode: (mode) => {
     if (get().settings.homeMode === mode) return;
     set((s) => ({ settings: { ...s.settings, homeMode: mode } }));
@@ -1015,6 +1023,17 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
     }
     set({ timer: await timerService().toggle() });
     get().syncTrayAndBadge();
+  },
+
+  setPomodoroMinutes: async (minutes) => {
+    const clamped = Math.max(5, Math.min(120, Math.round(minutes)));
+    set((s) => ({ settings: { ...s.settings, pomodoroMinutes: clamped } }));
+    void get().persist();
+    // 空闲时立刻同步到计时器，让首页显示的倒计时跟着变
+    const { timer } = get();
+    if (!timerIsActive(timer) && timer.mode === 'pomodoro') {
+      set({ timer: await timerService().configure(timer.taskId, 'pomodoro', clamped * 60) });
+    }
   },
 
   setTimerMode: async (mode) => {

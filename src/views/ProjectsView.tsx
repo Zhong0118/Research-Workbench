@@ -88,11 +88,11 @@ function TaskBoardCard({
       style={{
         transform: CSS.Translate.toString(transform),
         background: 'var(--bg-surface)',
-        border: '1px solid var(--hairline-strong)',
-        boxShadow: isDragging ? 'var(--shadow-float)' : 'var(--shadow-card)',
+        border: '1px solid var(--hairline)',
+        boxShadow: isDragging ? 'var(--shadow-float)' : 'none',
         opacity: isDragging ? 0.85 : 1,
       }}
-      className="rounded-[var(--radius-md)] p-3 transition-shadow"
+      className="rounded-[var(--radius-md)] p-3 transition-shadow hover:border-[var(--hairline-strong)]"
     >
       <div className="mb-1.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-1">
@@ -195,23 +195,24 @@ function TaskBoardColumn({
   return (
     <div
       ref={setNodeRef}
-      className="flex min-h-[420px] flex-col gap-2.5 rounded-[var(--radius-lg)] p-3 transition-colors"
+      className="flex min-h-[420px] flex-col gap-2 rounded-[var(--radius-lg)] p-1.5 transition-colors"
       style={{
-        background: isOver ? 'var(--accent-soft)' : 'var(--bg-sidebar)',
-        border: '1px solid var(--hairline)',
+        background: isOver ? 'var(--accent-soft)' : 'transparent',
+        outline: isOver ? '1.5px dashed var(--accent)' : '1.5px dashed transparent',
       }}
     >
-      <div className="flex items-center justify-between px-0.5 pb-1 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-        <span>{TASK_BOARD_LABEL[status]}</span>
+      <div className="flex items-center justify-between px-1 pb-1">
+        <span className="sg-label flex items-baseline gap-1.5">
+          {TASK_BOARD_LABEL[status]}
+          <span className="font-mono-num">{tasks.length}</span>
+        </span>
         <div className="flex items-center gap-1.5">
-          <span className="font-mono-num rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px]" style={{ background: 'var(--bg-surface)' }}>
-            {tasks.length}
-          </span>
           {status === 'todo' && (
             <button
               type="button"
               onClick={onAdd}
-              className="flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--bg-surface)]"
+              className="flex h-5 w-5 items-center justify-center rounded-[var(--radius-sm)] hover:bg-[var(--bg-hover)]"
+              style={{ color: 'var(--ink-muted)' }}
               aria-label="在此列新建任务"
             >
               <Plus size={13} />
@@ -232,7 +233,10 @@ function TaskBoardColumn({
       ))}
 
       {tasks.length === 0 && (
-        <div className="py-10 text-center text-xs" style={{ color: 'var(--ink-muted)' }}>
+        <div
+          className="rounded-[var(--radius-md)] py-8 text-center text-[11.5px]"
+          style={{ color: 'var(--ink-muted)', border: '1px dashed var(--hairline-strong)' }}
+        >
           拖入卡片切至「{TASK_BOARD_LABEL[status]}」
         </div>
       )}
@@ -259,7 +263,6 @@ export function ProjectsView() {
     deleteMilestone,
     addDeliverable,
     updateDeliverable,
-    cycleDeliverableStatus,
     deleteDeliverable,
     addProjectLink,
     removeProjectLink,
@@ -344,7 +347,8 @@ export function ProjectsView() {
     const map = new Map<string, string>();
     if (!activeProject) return map;
     activeProject.milestones.forEach((m, idx) => {
-      map.set(m.id, `M${idx + 1} · ${m.title.split(/[：:]/)[0].slice(0, 8)}`);
+      const name = m.title.replace(/^阶段[一二三四五六七八九十\d]+[：:]\s*/, '');
+      map.set(m.id, `M${idx + 1} · ${name.length > 8 ? `${name.slice(0, 8)}…` : name}`);
     });
     return map;
   }, [activeProject]);
@@ -422,9 +426,9 @@ export function ProjectsView() {
       transition={{ duration: 0.18 }}
       className="flex flex-col gap-4"
     >
-      {/* ==================== TOP PROJECT SWITCHER BAR ==================== */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap items-center gap-1.5">
+      {/* ==================== 项目切换：L0 下划线标签 ==================== */}
+      <div className="flex items-end justify-between gap-3" style={{ borderBottom: '1px solid var(--hairline)' }}>
+        <div className="-mb-px flex min-w-0 gap-0.5 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
           {healthList.map((h) => {
             const selected = activeProject?.id === h.project.id;
             return (
@@ -435,14 +439,11 @@ export function ProjectsView() {
                   setSelectedProjectId(h.project.id);
                   setMilestoneFilter('all');
                 }}
-                className="flex items-center gap-2 rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-semibold transition-colors"
+                className="relative flex shrink-0 items-center gap-2 px-3 pb-2.5 pt-1 text-[13px] transition-colors hover:text-[var(--ink-primary)]"
                 style={{
-                  background: selected ? 'var(--bg-surface)' : 'var(--bg-sidebar)',
-                  border: selected
-                    ? '1px solid var(--accent)'
-                    : '1px solid var(--hairline-strong)',
-                  boxShadow: selected ? 'var(--shadow-card)' : 'none',
-                  color: selected ? 'var(--ink-primary)' : 'var(--ink-secondary)',
+                  color: selected ? 'var(--ink-primary)' : 'var(--ink-muted)',
+                  fontWeight: selected ? 600 : 500,
+                  opacity: h.project.status === 'done' && !selected ? 0.6 : 1,
                 }}
               >
                 <span className="h-2 w-2 rounded-[var(--radius-dot)]" style={{ background: h.project.color }} />
@@ -450,6 +451,14 @@ export function ProjectsView() {
                 <span className="font-mono-num text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   {h.progressPercent}%
                 </span>
+                {selected && (
+                  <motion.span
+                    layoutId="project-tab-underline"
+                    transition={{ duration: 0.2 }}
+                    className="absolute inset-x-2 -bottom-px h-[2px] rounded-[var(--radius-bar)]"
+                    style={{ background: h.project.color }}
+                  />
+                )}
               </button>
             );
           })}
@@ -458,32 +467,31 @@ export function ProjectsView() {
         <button
           type="button"
           onClick={() => setShowCreateProject(true)}
-          className="px-btn-primary flex h-8 items-center gap-1.5 rounded-[var(--radius-md)] px-3 text-xs font-semibold text-[var(--on-accent)]"
-          style={{ background: 'var(--accent)' }}
+          className="mb-2 flex h-7 shrink-0 items-center gap-1 rounded-[var(--radius-btn)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
+          style={{ color: 'var(--ink-secondary)' }}
         >
-          <Plus size={14} />
+          <Plus size={13} />
           新建项目
         </button>
       </div>
 
       {!activeProject || !activeHealth ? (
-        <div
-          className="rounded-[var(--radius-lg)] py-16 text-center text-sm"
-          style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline-strong)', color: 'var(--ink-muted)' }}
-        >
-          暂无项目，点击右上角「新建项目」创建你的第一条长期项目轨道
+        <div className="flex flex-col items-center gap-3 py-20 text-center text-sm" style={{ color: 'var(--ink-muted)' }}>
+          还没有项目。一个长期目标（一篇论文、一次交付、一门课）就是一条项目轨道。
+          <button
+            type="button"
+            onClick={() => setShowCreateProject(true)}
+            className="px-btn-primary flex h-9 items-center gap-1.5 rounded-[var(--radius-btn)] px-4 text-xs font-semibold"
+            style={{ background: 'var(--accent)' }}
+          >
+            <Plus size={14} />
+            新建第一个项目
+          </button>
         </div>
       ) : (
         <>
           {/* ==================== PROJECT STUDIO HEADER & WORKSPACE CONTEXT STRIP ==================== */}
-          <section
-            className="rounded-[var(--radius-lg)] p-5"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
-          >
+          <section className="pt-1">
             <div className="flex flex-wrap items-start justify-between gap-4">
               <div className="min-w-0 flex-1">
                 <div className="mb-1.5 flex flex-wrap items-center gap-2">
@@ -507,7 +515,7 @@ export function ProjectsView() {
                     {formatHoursShort(activeHealth.totalFocusMinutes)}
                   </span>
                 </div>
-                <h2 className="text-lg font-bold tracking-tight">{activeProject.title}</h2>
+                <h2 className="sg-display text-[22px] leading-tight tracking-[-0.01em]">{activeProject.title}</h2>
                 {activeProject.description && (
                   <p className="mt-1 text-xs leading-relaxed" style={{ color: 'var(--ink-secondary)' }}>
                     {activeProject.description}
@@ -536,8 +544,8 @@ export function ProjectsView() {
                 <button
                   type="button"
                   onClick={() => void handleCopyPhaseReport(null)}
-                  className="px-btn flex h-8 items-center gap-1.5 rounded-[var(--radius-md)] px-2.5 text-xs font-medium"
-                  style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
+                  className="sg-link flex h-8 items-center gap-1 px-1"
+                  title="复制结构化项目汇报（Markdown）"
                 >
                   <Copy size={12} />
                   复制项目汇报
@@ -636,7 +644,7 @@ export function ProjectsView() {
                     onClick={() => setMilestoneFilter('all')}
                     className="rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium"
                     style={{
-                      background: milestoneFilter === 'all' ? 'var(--accent-soft)' : 'var(--bg-surface)',
+                      background: milestoneFilter === 'all' ? 'var(--accent-soft)' : 'transparent',
                       color: milestoneFilter === 'all' ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -649,8 +657,8 @@ export function ProjectsView() {
                       onClick={() => setMilestoneFilter(ms.id)}
                       className="flex items-center gap-1 rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium"
                       style={{
-                        background: milestoneFilter === ms.id ? 'var(--accent-soft)' : 'var(--bg-surface)',
-                        color: milestoneFilter === ms.id ? 'var(--accent-ink)' : 'var(--ink-secondary)',
+                        background: milestoneFilter === ms.id ? 'var(--accent-soft)' : 'transparent',
+                        color: milestoneFilter === ms.id ? 'var(--accent-ink)' : ms.done ? 'var(--ink-muted)' : 'var(--ink-secondary)',
                       }}
                     >
                       <span className="font-mono-num font-bold">M{idx + 1}</span>
@@ -670,11 +678,11 @@ export function ProjectsView() {
                           : activeProject.milestones.find((m) => !m.done)?.id ?? null,
                     })
                   }
-                  className="px-btn flex h-8 items-center gap-1.5 rounded-[var(--radius-md)] px-3 text-xs font-semibold"
-                  style={{ background: 'var(--bg-surface)', color: 'var(--ink-primary)' }}
+                  className="px-btn-primary flex h-8 items-center gap-1.5 rounded-[var(--radius-btn)] px-3 text-xs font-semibold"
+                  style={{ background: 'var(--accent)' }}
                 >
                   <Plus size={13} />
-                  新建小任务
+                  新建任务
                 </button>
               </div>
 
@@ -712,8 +720,8 @@ export function ProjectsView() {
           {studioTab === 'milestones' && (
             <div className="flex flex-col gap-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-                  按阶段管理起止节点、核心交付物验收状态与阶段性总结；点击状态标签可循环切换验收状态
+                <span className="text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  每个阶段：起止节点 · 要交付什么 · 阶段结论
                 </span>
                 <div className="flex gap-2">
                   <button
@@ -753,12 +761,8 @@ export function ProjectsView() {
                 return (
                   <div
                     key={ms.id}
-                    className="rounded-[var(--radius-lg)] p-5"
-                    style={{
-                      background: 'var(--bg-surface)',
-                      border: '1px solid var(--hairline-strong)',
-                      boxShadow: 'var(--shadow-card)',
-                    }}
+                    className="sg-row py-5"
+                    style={{ opacity: ms.done ? 0.78 : 1 }}
                   >
                     <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
                       <div className="flex items-center gap-2.5">
@@ -784,7 +788,7 @@ export function ProjectsView() {
                         >
                           M{idx + 1}
                         </span>
-                        <h3 className="text-[15px] font-bold">{ms.title}</h3>
+                        <h3 className="sg-display text-[15px]">{ms.title}</h3>
                       </div>
 
                       <div className="flex flex-wrap items-center gap-2 text-xs">
@@ -837,8 +841,8 @@ export function ProjectsView() {
                     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.25fr)_minmax(280px,0.9fr)]">
                       {/* Phase Deliverables */}
                       <div>
-                        <div className="mb-2 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                          本阶段交付物 ({msDeliverables.length})
+                        <div className="sg-label mb-2">
+                          本阶段交付物 {msDeliverables.length}
                         </div>
                         {msDeliverables.length === 0 ? (
                           <div
@@ -848,26 +852,31 @@ export function ProjectsView() {
                             暂无挂接交付物，可点击右上角「新增交付物」明确该阶段要交付的文档、代码或报告
                           </div>
                         ) : (
-                          <div className="flex flex-col gap-2">
+                          <div className="flex flex-col gap-2.5">
                             {msDeliverables.map((del) => {
                               const tone = DELIVERABLE_TONE[del.status];
                               return (
-                                <div
-                                  key={del.id}
-                                  className="rounded-[var(--radius-md)] p-3"
-                                  style={{ background: 'var(--bg-window)' }}
-                                >
+                                <div key={del.id} className="sg-row pb-2.5">
                                   <div className="mb-1.5 flex items-center justify-between gap-2">
                                     <span className="text-[13px] font-semibold">{del.title}</span>
                                     <div className="flex shrink-0 items-center gap-1.5">
-                                      <button
-                                        type="button"
-                                        onClick={() => void cycleDeliverableStatus(activeProject.id, del.id)}
-                                        className="rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-semibold"
+                                      <select
+                                        value={del.status}
+                                        onChange={(e) =>
+                                          void updateDeliverable(activeProject.id, del.id, {
+                                            status: e.target.value as DeliverableStatus,
+                                          })
+                                        }
+                                        aria-label={`验收状态：${del.title}`}
+                                        className="cursor-pointer appearance-none rounded-[var(--radius-sm)] px-2 py-0.5 text-center text-[11px] font-semibold outline-none"
                                         style={{ background: tone.bg, color: tone.fg }}
                                       >
-                                        {DELIVERABLE_STATUS_LABEL[del.status]}
-                                      </button>
+                                        {(Object.keys(DELIVERABLE_STATUS_LABEL) as DeliverableStatus[]).map((st) => (
+                                          <option key={st} value={st}>
+                                            {DELIVERABLE_STATUS_LABEL[st]}
+                                          </option>
+                                        ))}
+                                      </select>
                                       {del.localPath && (
                                         <button
                                           type="button"
@@ -909,8 +918,8 @@ export function ProjectsView() {
                                       })
                                     }
                                     placeholder="填写交付结果、量化指标或验收反馈…"
-                                    className="w-full rounded-[var(--radius-sm)] px-2 py-1 text-xs outline-none"
-                                    style={{ background: 'var(--bg-surface)', color: 'var(--ink-secondary)' }}
+                                    className="w-full rounded-[var(--radius-sm)] px-1 py-0.5 text-xs outline-none focus:bg-[var(--bg-surface)]"
+                                    style={{ background: 'transparent', color: 'var(--ink-secondary)' }}
                                   />
                                 </div>
                               );
@@ -921,8 +930,8 @@ export function ProjectsView() {
 
                       {/* Phase Summary Editor */}
                       <div>
-                        <div className="mb-2 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                          阶段性总结与结论（自动保存）
+                        <div className="sg-label mb-2">
+                          阶段结论 · 自动保存
                         </div>
                         <textarea
                           value={ms.summary}
@@ -932,7 +941,7 @@ export function ProjectsView() {
                           rows={4}
                           placeholder="记录本阶段的关键结论、实验数据变化、客户反馈或遗留卡点…"
                           className="w-full rounded-[var(--radius-md)] p-3 text-xs leading-relaxed outline-none"
-                          style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                          style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
                         />
                       </div>
                     </div>
@@ -944,17 +953,12 @@ export function ProjectsView() {
 
           {/* ==================== PERSPECTIVE 3: STAKEHOLDER, LOCAL PATHS & LINKS ==================== */}
           {studioTab === 'context' && (
-            <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
+            <div className="grid grid-cols-1 gap-10 pt-2 xl:grid-cols-2">
               {/* Project Identity & Resume Context */}
               <div
-                className="rounded-[var(--radius-lg)] p-5"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--hairline-strong)',
-                  boxShadow: 'var(--shadow-card)',
-                }}
+                className="sg-l2"
               >
-                <h3 className="mb-3.5 text-sm font-bold">项目信息与作用对象</h3>
+                <h3 className="sg-section-title mb-3.5">项目信息与作用对象</h3>
                 <div className="flex flex-col gap-3 text-xs">
                   <div>
                     <label className="mb-1 block font-medium" style={{ color: 'var(--ink-muted)' }}>
@@ -1041,15 +1045,19 @@ export function ProjectsView() {
                     />
                   </div>
 
-                  <div className="pt-2" style={{ borderTop: '1px solid var(--hairline)' }}>
+                  <div
+                    className="mt-4 flex items-center justify-between gap-3 rounded-[var(--radius-md)] px-3 py-2.5"
+                    style={{ border: '1px solid var(--danger-soft)' }}
+                  >
+                    <span style={{ color: 'var(--ink-muted)' }}>删除项目后，关联任务保留为「无项目」</span>
                     <button
                       type="button"
                       onClick={() => void deleteProject(activeProject.id)}
-                      className="flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs font-medium hover:bg-[var(--danger-soft)]"
+                      className="flex shrink-0 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1 text-xs font-medium hover:bg-[var(--danger-soft)]"
                       style={{ color: 'var(--danger)' }}
                     >
                       <Trash2 size={13} />
-                      删除当前项目（关联任务保留为无项目状态）
+                      删除项目
                     </button>
                   </div>
                 </div>
@@ -1059,16 +1067,12 @@ export function ProjectsView() {
               <div className="flex flex-col gap-4">
                 {/* Local Paths */}
                 <div
-                  className="rounded-[var(--radius-lg)] p-5"
-                  style={{
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--hairline-strong)',
-                    boxShadow: 'var(--shadow-card)',
-                  }}
+                  className="sg-l2 pb-5"
+                  style={{ borderBottom: '1px solid var(--hairline)' }}
                 >
                   <div className="mb-3 flex items-center justify-between">
-                    <h3 className="flex items-center gap-1.5 text-sm font-bold">
-                      <FolderOpen size={15} style={{ color: 'var(--accent)' }} />
+                    <h3 className="sg-section-title flex items-center gap-1.5">
+                      <FolderOpen size={15} style={{ color: 'var(--ink-muted)' }} />
                       绑定的本地目录与文件
                     </h3>
                     <div className="flex gap-1.5">
@@ -1161,15 +1165,11 @@ export function ProjectsView() {
 
                 {/* External Links */}
                 <div
-                  className="rounded-[var(--radius-lg)] p-5"
-                  style={{
-                    background: 'var(--bg-surface)',
-                    border: '1px solid var(--hairline-strong)',
-                    boxShadow: 'var(--shadow-card)',
-                  }}
+                  className="sg-l2 pb-5"
+                  style={{ borderBottom: '1px solid var(--hairline)' }}
                 >
-                  <h3 className="mb-3 flex items-center gap-1.5 text-sm font-bold">
-                    <Link2 size={15} style={{ color: 'var(--accent)' }} />
+                  <h3 className="sg-section-title mb-3 flex items-center gap-1.5">
+                    <Link2 size={15} style={{ color: 'var(--ink-muted)' }} />
                     关联外部链接
                   </h3>
 

@@ -12,7 +12,7 @@ import {
   PackageCheck,
 } from 'lucide-react';
 import { computeProjectDailyPulse, computeProjectHealth } from '../domain/telemetry';
-import { DELIVERABLE_STATUS_LABEL } from '../domain/types';
+import { DELIVERABLE_STATUS_LABEL, type DeliverableStatus } from '../domain/types';
 import { desktopBridge } from '../platform/desktop';
 import { useSandglassStore } from '../store/useSandglassStore';
 import { buildProjectPhaseReportMarkdown } from '../utils/artifactExport';
@@ -30,12 +30,11 @@ export function CalendarView() {
     projects,
     tasks,
     focusSessions,
-    setView,
-    setSelectedProjectId,
     openTaskDialog,
     toggleTaskDone,
     updateMilestone,
-    cycleDeliverableStatus,
+    updateDeliverable,
+    openProject,
     showToast,
   } = useSandglassStore();
 
@@ -43,6 +42,7 @@ export function CalendarView() {
   const [spanDays, setSpanDays] = useState<28 | 42 | 56>(28);
   const [windowStart, setWindowStart] = useState(() => shiftIso(todayIso(), -10));
   const [expandedProjects, setExpandedProjects] = useState<Record<string, boolean>>({});
+  const [showDone, setShowDone] = useState(false);
   const [inspectedStage, setInspectedStage] = useState<{
     projectId: string;
     milestoneId: string;
@@ -53,10 +53,12 @@ export function CalendarView() {
   });
 
   const today = todayIso();
-  const healthList = useMemo(
+  const allHealth = useMemo(
     () => computeProjectHealth(projects, tasks, focusSessions),
     [focusSessions, projects, tasks],
   );
+  const doneCount = allHealth.filter((h) => h.project.status === 'done').length;
+  const healthList = showDone ? allHealth : allHealth.filter((h) => h.project.status !== 'done');
 
   const ganttDates = useMemo(
     () => Array.from({ length: spanDays }, (_, i) => shiftIso(windowStart, i)),
@@ -142,6 +144,12 @@ export function CalendarView() {
               <span className="font-mono-num ml-1 text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
                 {ganttDates[0]} ~ {ganttDates[ganttDates.length - 1]}
               </span>
+              {doneCount > 0 && (
+                <label className="ml-3 flex cursor-pointer items-center gap-1.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
+                  <input type="checkbox" checked={showDone} onChange={(e) => setShowDone(e.target.checked)} />
+                  显示已完成项目 {doneCount}
+                </label>
+              )}
             </>
           )}
         </div>
@@ -216,8 +224,8 @@ export function CalendarView() {
                   background: 'var(--bg-elevated)',
                 }}
               >
-                <div className="font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                  项目与阶段轨道（上：计划横条 / 下：真实投入点阵）
+                <div className="sg-label" title="每个项目上方是计划横条，下方点阵是每天真实投入">
+                  项目 · 阶段 — 计划 / 实际投入
                 </div>
                 <div
                   className="font-mono-num grid text-[11px]"
@@ -279,11 +287,8 @@ export function CalendarView() {
                             />
                             <button
                               type="button"
-                              onClick={() => {
-                                setSelectedProjectId(p.id);
-                                setView('projects');
-                              }}
-                              className="truncate text-left text-[13px] font-bold hover:text-[var(--accent-ink)]"
+                              onClick={() => openProject(p.id)}
+                              className="truncate text-left text-[13px] font-semibold hover:text-[var(--accent-ink)]"
                             >
                               {p.title}
                             </button>
@@ -464,12 +469,8 @@ export function CalendarView() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: 6 }}
                 transition={{ duration: 0.16 }}
-                className="rounded-[var(--radius-lg)] p-5"
-                style={{
-                  background: 'var(--bg-surface)',
-                  border: '1px solid var(--hairline-strong)',
-                  boxShadow: 'var(--shadow-card)',
-                }}
+                className="sg-l2 pt-2"
+                aria-label="阶段检查"
               >
                 <div className="mb-3.5 flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap items-center gap-2">
@@ -477,7 +478,7 @@ export function CalendarView() {
                       className="h-2.5 w-2.5 rounded-[var(--radius-dot)]"
                       style={{ background: inspectedProject.color }}
                     />
-                    <strong className="text-sm font-bold">
+                    <strong className="sg-section-title">
                       {inspectedProject.title} · {inspectedMilestone.title}
                     </strong>
                     <span className="font-mono-num text-xs" style={{ color: 'var(--ink-muted)' }}>
@@ -517,18 +518,14 @@ export function CalendarView() {
                     <button
                       type="button"
                       onClick={() => void handleCopyStageReport()}
-                      className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-semibold"
-                      style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                      className="sg-link flex h-7 items-center gap-1 px-1.5"
                     >
                       <Copy size={11} />
                       复制汇报
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setSelectedProjectId(inspectedProject.id);
-                        setView('projects');
-                      }}
+                      onClick={() => openProject(inspectedProject.id, inspectedMilestone.id)}
                       className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
                       style={{ color: 'var(--ink-secondary)' }}
                     >
@@ -541,8 +538,8 @@ export function CalendarView() {
                 <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
                   {/* Stage Tasks */}
                   <div>
-                    <div className="mb-2 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                      本阶段小任务
+                    <div className="sg-label mb-2">
+                      本阶段任务
                     </div>
                     <div className="flex flex-col gap-1">
                       {tasks
@@ -575,28 +572,33 @@ export function CalendarView() {
 
                   {/* Stage Deliverables */}
                   <div>
-                    <div className="mb-2 flex items-center gap-1 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                      <PackageCheck size={13} />
+                    <div className="sg-label mb-2 flex items-center gap-1">
+                      <PackageCheck size={12} />
                       关联交付物
                     </div>
                     <div className="flex flex-col gap-1.5">
                       {inspectedProject.deliverables
                         .filter((d) => d.milestoneId === inspectedMilestone.id)
                         .map((d) => (
-                          <div
-                            key={d.id}
-                            className="flex items-center justify-between gap-2 rounded-[var(--radius-sm)] px-2.5 py-1.5 text-xs"
-                            style={{ background: 'var(--bg-window)' }}
-                          >
-                            <span className="truncate font-medium">{d.title}</span>
-                            <button
-                              type="button"
-                              onClick={() => void cycleDeliverableStatus(inspectedProject.id, d.id)}
-                              className="shrink-0 rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px] font-semibold"
+                          <div key={d.id} className="sg-row flex items-center justify-between gap-2 py-1.5 text-xs">
+                            <span className="truncate">{d.title}</span>
+                            <select
+                              value={d.status}
+                              onChange={(e) =>
+                                void updateDeliverable(inspectedProject.id, d.id, {
+                                  status: e.target.value as DeliverableStatus,
+                                })
+                              }
+                              aria-label={`验收状态：${d.title}`}
+                              className="shrink-0 cursor-pointer appearance-none rounded-[var(--radius-sm)] px-1.5 py-0.5 text-center text-[11px] font-semibold outline-none"
                               style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
                             >
-                              {DELIVERABLE_STATUS_LABEL[d.status]}
-                            </button>
+                              {(Object.keys(DELIVERABLE_STATUS_LABEL) as DeliverableStatus[]).map((st) => (
+                                <option key={st} value={st}>
+                                  {DELIVERABLE_STATUS_LABEL[st]}
+                                </option>
+                              ))}
+                            </select>
                           </div>
                         ))}
                     </div>
@@ -604,8 +606,8 @@ export function CalendarView() {
 
                   {/* Stage Summary */}
                   <div>
-                    <div className="mb-2 text-xs font-bold" style={{ color: 'var(--ink-secondary)' }}>
-                      阶段性总结
+                    <div className="sg-label mb-2">
+                      阶段结论
                     </div>
                     <textarea
                       value={inspectedMilestone.summary}
@@ -617,7 +619,7 @@ export function CalendarView() {
                       rows={3}
                       placeholder="写下本阶段验收情况、实验结论或卡点…"
                       className="w-full rounded-[var(--radius-md)] p-2.5 text-xs leading-relaxed outline-none"
-                      style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                      style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
                     />
                   </div>
                 </div>
@@ -643,12 +645,16 @@ export function CalendarView() {
             return (
               <div
                 key={date}
-                className="flex min-h-[360px] flex-col gap-2 rounded-[var(--radius-md)] p-2.5"
+                className="flex min-h-[360px] flex-col gap-2 rounded-[var(--radius-md)] p-2"
                 style={{
-                  background: isToday ? 'var(--accent-soft)' : 'var(--bg-window)',
+                  background: isToday ? 'var(--accent-soft)' : 'transparent',
+                  borderLeft: isToday ? undefined : '1px solid var(--hairline)',
                 }}
               >
-                <div className="flex items-center justify-between text-xs font-bold">
+                <div
+                  className="flex items-center justify-between text-xs font-semibold"
+                  style={{ color: isToday ? 'var(--accent-ink)' : 'var(--ink-secondary)' }}
+                >
                   <span>{weekdayShort(date)}</span>
                   <span className="font-mono-num">{date.slice(5)}</span>
                 </div>
@@ -660,8 +666,8 @@ export function CalendarView() {
                         key={t.id}
                         type="button"
                         onClick={() => openTaskDialog({ taskId: t.id })}
-                        className="rounded-[var(--radius-sm)] p-2 text-left text-xs"
-                        style={{ background: 'var(--bg-surface)', boxShadow: 'var(--shadow-card)' }}
+                        className="rounded-[var(--radius-sm)] p-2 text-left text-xs hover:border-[var(--hairline-strong)]"
+                        style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)' }}
                       >
                         <div className="mb-0.5 flex items-center gap-1.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                           <span

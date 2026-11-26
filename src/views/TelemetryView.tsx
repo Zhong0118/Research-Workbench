@@ -113,7 +113,10 @@ export function TelemetryView() {
       className="flex flex-col gap-5"
     >
       {/* ==================== 4 KPI TELEMETRY CARDS ==================== */}
-      <div className="grid grid-cols-2 gap-3.5 xl:grid-cols-4">
+      <div
+        className="grid grid-cols-2 gap-y-4 py-1 xl:grid-cols-4"
+        style={{ borderBottom: '1px solid var(--hairline)' }}
+      >
         {[
           {
             label: '本周累计专注时长',
@@ -148,18 +151,14 @@ export function TelemetryView() {
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ delay: idx * 0.03, duration: 0.16 }}
-            className="rounded-[var(--radius-lg)] p-4"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
+            className="px-5 pb-4 first:pl-0"
+            style={{ borderLeft: idx % 4 === 0 ? undefined : '1px solid var(--hairline)' }}
           >
-            <div className="text-xs font-medium" style={{ color: 'var(--ink-muted)' }}>
-              {kpi.label}
+            <div className="sg-label">{kpi.label}</div>
+            <div className="font-mono-num mt-1 text-[26px] tracking-tight" style={{ color: 'var(--ink-primary)' }}>
+              {kpi.val}
             </div>
-            <div className="font-mono-num mt-1.5 text-2xl font-bold tracking-tight">{kpi.val}</div>
-            <div className="font-mono-num mt-1 text-xs font-semibold" style={{ color: kpi.tone }}>
+            <div className="font-mono-num mt-0.5 text-[11.5px]" style={{ color: kpi.tone }}>
               {kpi.sub}
             </div>
           </motion.div>
@@ -174,15 +173,10 @@ export function TelemetryView() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[236px_minmax(0,1fr)]">
             {/* 24h Polar Flow Clock */}
             <div
-              className="flex flex-col items-center rounded-[var(--radius-lg)] p-4"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--hairline-strong)',
-                boxShadow: 'var(--shadow-card)',
-              }}
+              className="flex flex-col items-center pt-4"              style={{ borderTop: '1px solid var(--hairline)' }}
             >
               <div className="mb-1 flex w-full items-center justify-between">
-                <h2 className="text-[13.5px] font-bold">24 小时专注分布</h2>
+                <h2 className="sg-section-title">24 小时专注分布</h2>
                 <span className="num text-xs" style={{ color: 'var(--accent-ink)' }}>
                   峰值 {String(polar.peakHour).padStart(2, '0')}:00
                 </span>
@@ -224,17 +218,12 @@ export function TelemetryView() {
 
             {/* 14-Day Focus Minutes vs Completed Tasks Trend (with Y-axis + task line/dots!) */}
             <div
-              className="rounded-[var(--radius-lg)] p-4"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--hairline-strong)',
-                boxShadow: 'var(--shadow-card)',
-              }}
+              className="pt-4"              style={{ borderTop: '1px solid var(--hairline)' }}
             >
-              <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-[13.5px] font-bold">近 14 天专注时长与产出趋势</h2>
-                <span className="num text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  柱：专注分钟 · 折线点：完成项
+              <div className="mb-2 flex flex-wrap items-baseline justify-between gap-x-3">
+                <h2 className="sg-section-title">近 14 天投入与产出</h2>
+                <span className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                  柱 = 专注分钟 · 点 = 完成任务
                 </span>
               </div>
               <div className="grid grid-cols-[34px_minmax(0,1fr)] items-end gap-2">
@@ -310,15 +299,10 @@ export function TelemetryView() {
           {/* Row 2: 90-Day Sand Heatmap + Deep Flow Ratio */}
           <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.35fr)_minmax(210px,0.75fr)]">
             <div
-              className="rounded-[var(--radius-lg)] p-4"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--hairline-strong)',
-                boxShadow: 'var(--shadow-card)',
-              }}
+              className="pt-4"              style={{ borderTop: '1px solid var(--hairline)' }}
             >
               <div className="mb-2 flex items-center justify-between">
-                <h2 className="text-[13.5px] font-bold">近 13 周专注热力图</h2>
+                <h2 className="sg-section-title">近 13 周专注热力图</h2>
                 <span className="num text-xs" style={{ color: 'var(--ink-muted)' }}>
                   {hoveredDay
                     ? `${hoveredDay.date} · ${formatHoursShort(hoveredDay.focusMinutes)} · ${hoveredDay.completedTasks} 项`
@@ -360,15 +344,10 @@ export function TelemetryView() {
 
             {/* Deep Flow Distribution */}
             <div
-              className="flex flex-col justify-between rounded-[var(--radius-lg)] p-4"
-              style={{
-                background: 'var(--bg-surface)',
-                border: '1px solid var(--hairline-strong)',
-                boxShadow: 'var(--shadow-card)',
-              }}
+              className="flex flex-col justify-between pt-4"              style={{ borderTop: '1px solid var(--hairline)' }}
             >
               <div>
-                <h2 className="text-[13.5px] font-bold">专注深度分布</h2>
+                <h2 className="sg-section-title">专注深度分布</h2>
                 <p className="font-mono-num mt-0.5 text-xs" style={{ color: 'var(--ink-muted)' }}>
                   均值 {deepFlow.averageSessionMinutes}m · 最长 {deepFlow.longestSessionMinutes}m
                 </p>
@@ -399,15 +378,10 @@ export function TelemetryView() {
 
           {/* Row 3: Project Health & Procrastination Radar */}
           <div
-            className="rounded-[var(--radius-lg)] p-5"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
+            className="pt-4"            style={{ borderTop: '1px solid var(--hairline)' }}
           >
             <div className="mb-3.5 flex items-center justify-between">
-              <h2 className="text-[13.5px] font-bold">项目进度与顺延提醒</h2>
+              <h2 className="sg-section-title">项目进度与顺延提醒</h2>
               <span className="font-mono-num text-xs" style={{ color: 'var(--ink-muted)' }}>
                 {traps.length} 项顺延 ≥3 次
               </span>
@@ -463,19 +437,14 @@ export function TelemetryView() {
                   {traps.map((t) => (
                     <div
                       key={t.id}
-                      className="flex items-center justify-between gap-2 rounded-[var(--radius-xl)] px-3 py-2 text-xs"
-                      style={{ background: 'var(--bg-window)' }}
+                      className="sg-row flex items-center justify-between gap-2 py-2 text-xs"
                     >
                       <span className="truncate font-medium">{t.title}</span>
                       <div className="flex shrink-0 items-center gap-2">
                         <span className="num font-semibold" style={{ color: 'var(--warning)' }}>
                           顺延 {t.deferCount} 次
                         </span>
-                        <button
-                          onClick={() => void breakdownTaskQuick(t.id)}
-                          className="rounded-[var(--radius-lg)] px-2 py-1 font-semibold text-[var(--on-accent)]"
-                          style={{ background: 'var(--accent)' }}
-                        >
+                        <button onClick={() => void breakdownTaskQuick(t.id)} className="sg-link font-medium">
                           拆分子步骤
                         </button>
                       </div>
@@ -487,15 +456,10 @@ export function TelemetryView() {
           </div>
           {/* Row 4: Phase Summaries & Deliverables Archive (filterable by Stakeholder) */}
           <div
-            className="rounded-[var(--radius-lg)] p-5"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
+            className="pt-4"            style={{ borderTop: '1px solid var(--hairline)' }}
           >
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
-              <h2 className="text-[13.5px] font-bold">阶段性总结与交付档案</h2>
+              <h2 className="sg-section-title">阶段性总结与交付档案</h2>
               <div className="flex flex-wrap gap-1">
                 {stakeholders.map((st) => (
                   <button
@@ -504,7 +468,7 @@ export function TelemetryView() {
                     onClick={() => setStakeholderFilter(st)}
                     className="rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-medium"
                     style={{
-                      background: stakeholderFilter === st ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      background: stakeholderFilter === st ? 'var(--accent-soft)' : 'transparent',
                       color: stakeholderFilter === st ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -525,11 +489,7 @@ export function TelemetryView() {
                     (d) => d.milestoneId === milestone.id,
                   );
                   return (
-                    <div
-                      key={milestone.id}
-                      className="rounded-[var(--radius-md)] p-3.5"
-                      style={{ background: 'var(--bg-window)' }}
-                    >
+                    <div key={milestone.id} className="sg-row pb-3">
                       <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
                         <div className="flex flex-wrap items-center gap-2 text-xs">
                           <span
@@ -564,8 +524,7 @@ export function TelemetryView() {
                                 .writeText(md)
                                 .then(() => showToast('已复制阶段总结汇报 Markdown'));
                             }}
-                            className="flex items-center gap-1 rounded-[var(--radius-sm)] px-2 py-0.5 font-semibold"
-                            style={{ background: 'var(--accent-soft)', color: 'var(--accent-ink)' }}
+                            className="sg-link flex items-center gap-1 text-[11px]"
                           >
                             <Copy size={10} />
                             复制汇报
@@ -582,8 +541,8 @@ export function TelemetryView() {
                           {relDeliverables.map((d) => (
                             <span
                               key={d.id}
-                              className="rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px]"
-                              style={{ background: 'var(--bg-surface)', color: 'var(--ink-secondary)' }}
+                              className="sg-chip"
+                              style={{ background: 'var(--badge-bg)', color: 'var(--ink-secondary)' }}
                             >
                               {d.title} · {DELIVERABLE_STATUS_LABEL[d.status]}
                             </span>
@@ -689,7 +648,7 @@ export function TelemetryView() {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.96 }}
                 onClick={() => void handleExportPng()}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-xl)] text-xs font-semibold hover:brightness-110"
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-btn)] text-xs font-semibold hover:brightness-110"
                 style={{ background: 'var(--accent)', color: 'var(--on-accent)' }}
               >
                 <Download size={14} />
@@ -699,7 +658,7 @@ export function TelemetryView() {
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.96 }}
                 onClick={() => void handleCopyMarkdown()}
-                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-xl)] bg-[color-mix(in_srgb,var(--ink-on-dark)_12%,transparent)] text-xs font-semibold text-[var(--ink-on-dark)] hover:bg-[color-mix(in_srgb,var(--ink-on-dark)_20%,transparent)]"
+                className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-[var(--radius-btn)] bg-[color-mix(in_srgb,var(--ink-on-dark)_12%,transparent)] text-xs font-semibold text-[var(--ink-on-dark)] hover:bg-[color-mix(in_srgb,var(--ink-on-dark)_20%,transparent)]"
               >
                 <Copy size={14} />
                 复制 Markdown 日报
@@ -709,16 +668,11 @@ export function TelemetryView() {
 
           {/* 1-Minute Evening Reflection Form */}
           <div
-            className="rounded-[var(--radius-lg)] p-5"
-            style={{
-              background: 'var(--bg-surface)',
-              border: '1px solid var(--hairline-strong)',
-              boxShadow: 'var(--shadow-card)',
-            }}
+            className="pt-4"            style={{ borderTop: '1px solid var(--hairline)' }}
           >
             <div className="mb-3 flex items-center justify-between">
-              <h2 className="flex items-center gap-1.5 text-[13.5px] font-bold">
-                <CheckCircle2 size={15} style={{ color: 'var(--accent)' }} />
+              <h2 className="sg-section-title flex items-center gap-1.5">
+                <CheckCircle2 size={15} style={{ color: 'var(--ink-muted)' }} />
                 晚间 1 分钟复盘
               </h2>
               <span className="num flex items-center gap-1 text-xs" style={{ color: 'var(--ink-muted)' }}>
@@ -729,7 +683,7 @@ export function TelemetryView() {
 
             <div className="flex flex-col gap-3">
               <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                <label className="sg-label mb-1 block">
                   今天最有实质进展的事
                 </label>
                 <textarea
@@ -737,13 +691,13 @@ export function TelemetryView() {
                   onChange={(e) => void upsertDailyReview(today, { winNote: e.target.value })}
                   rows={2}
                   placeholder="哪怕只有一小步，写下来就会立刻有掌控感…"
-                  className="w-full rounded-[var(--radius-xl)] px-3 py-2 text-xs leading-relaxed outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  className="w-full rounded-[var(--radius-md)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                <label className="sg-label mb-1 block">
                   卡点或分心原因
                 </label>
                 <textarea
@@ -751,13 +705,13 @@ export function TelemetryView() {
                   onChange={(e) => void upsertDailyReview(today, { blockerNote: e.target.value })}
                   rows={2}
                   placeholder="是什么打断了节奏？明天怎么绕开？"
-                  className="w-full rounded-[var(--radius-xl)] px-3 py-2 text-xs leading-relaxed outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  className="w-full rounded-[var(--radius-md)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
                 />
               </div>
 
               <div>
-                <label className="mb-1 block text-xs font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                <label className="sg-label mb-1 block">
                   明天打开电脑第一步做什么
                 </label>
                 <textarea
@@ -765,8 +719,8 @@ export function TelemetryView() {
                   onChange={(e) => void upsertDailyReview(today, { nextStepNote: e.target.value })}
                   rows={2}
                   placeholder="定一个 10 分钟就能启动的具体动作…"
-                  className="w-full rounded-[var(--radius-xl)] px-3 py-2 text-xs leading-relaxed outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  className="w-full rounded-[var(--radius-md)] px-3 py-2 text-xs leading-relaxed outline-none focus:border-[var(--accent)]"
+                  style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
                 />
               </div>
             </div>
