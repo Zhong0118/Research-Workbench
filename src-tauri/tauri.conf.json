@@ -41,13 +41,19 @@
       }
     ],
     "security": {
-      "csp": null
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' ipc: http://ipc.localhost; media-src 'self' data: blob:; object-src 'none'; base-uri 'self'; frame-src 'none'; form-action 'none'",
+      "devCsp": null
     }
   },
   "bundle": {
     "active": true,
-    "targets": ["app", "dmg"],
-    "icon": ["icons/icon.icns"],
+    "targets": [
+      "app",
+      "dmg"
+    ],
+    "icon": [
+      "icons/icon.icns"
+    ],
     "category": "Productivity",
     "shortDescription": "Local-first macOS execution, telemetry, and daily review workbench",
     "longDescription": "Sandglass is a local-first macOS workbench for project execution, live focus telemetry, elastic status bar tracking, and daily review.",

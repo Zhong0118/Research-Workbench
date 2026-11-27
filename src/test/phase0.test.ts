@@ -150,3 +150,50 @@ describe('store focus recording', () => {
     expect(sessions[0].durationMinutes).toBe(12);
   });
 });
+
+describe('first run & data reset', () => {
+  it('existing snapshots without the flag are treated as onboarded (never offered a wipe)', () => {
+    const raw = JSON.parse(JSON.stringify(createSeedSnapshot()));
+    delete raw.settings.onboarded;
+    expect(normalizeSnapshot(raw).settings.onboarded).toBe(true);
+    const seed = createSeedSnapshot();
+    expect(normalizeSnapshot(JSON.parse(JSON.stringify(seed))).settings.onboarded).toBe(false);
+  });
+
+  it('importing an old backup does not reopen onboarding', async () => {
+    const raw = JSON.parse(JSON.stringify(createSeedSnapshot()));
+    delete raw.settings.onboarded;
+    useSandglassStore.setState({ phase: 'ready' });
+    expect((await useSandglassStore.getState().importSnapshot(raw)).ok).toBe(true);
+    expect(useSandglassStore.getState().settings.onboarded).toBe(true);
+  });
+
+  it('starting fresh clears data but keeps the chosen theme', async () => {
+    const seed = createSeedSnapshot();
+    useSandglassStore.setState({ ...seed, phase: 'ready', settings: { ...seed.settings, motif: 'tide', onboarded: false } });
+    await useSandglassStore.getState().completeOnboarding({ startFresh: true });
+    const s = useSandglassStore.getState();
+    expect(s.projects).toHaveLength(0);
+    expect(s.tasks).toHaveLength(0);
+    expect(s.settings.motif).toBe('tide');
+    expect(s.settings.onboarded).toBe(true);
+  });
+
+  it('restoring demo data does not overwrite personal settings', async () => {
+    const seed = createSeedSnapshot();
+    useSandglassStore.setState({
+      ...seed,
+      projects: [],
+      phase: 'ready',
+      settings: { ...seed.settings, motif: 'meridian', pomodoroMinutes: 50, onboarded: true },
+    });
+    const pending = useSandglassStore.getState().resetDemoData();
+    useSandglassStore.getState().resolveConfirm(true);
+    expect(await pending).toBe(true);
+    const s = useSandglassStore.getState();
+    expect(s.projects.length).toBeGreaterThan(0);
+    expect(s.settings.motif).toBe('meridian');
+    expect(s.settings.pomodoroMinutes).toBe(50);
+    expect(s.settings.onboarded).toBe(true);
+  });
+});

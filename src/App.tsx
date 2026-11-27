@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { AnimatePresence, MotionConfig, motion } from 'framer-motion';
 import {
   Search,
@@ -30,12 +30,16 @@ import { ConfirmDialog } from './components/ConfirmDialog';
 import { StatusBarPreviewPill } from './components/StatusBarPreviewPill';
 import { TaskDialog } from './components/TaskDialog';
 import { PopoverApp } from './components/PopoverApp';
-import { TodayView } from './views/TodayView';
-import { TelemetryView } from './views/TelemetryView';
-import { ProjectsView } from './views/ProjectsView';
-import { CalendarView } from './views/CalendarView';
-import { NotesView } from './views/NotesView';
-import { SettingsView } from './views/SettingsView';
+import { useToday } from './hooks/useToday';
+
+// 页面按需加载：状态栏弹窗窗口只需要 PopoverApp，不再下载整套工作台（看板拖拽、Markdown 等）
+const TodayView = lazy(() => import('./views/TodayView').then((m) => ({ default: m.TodayView })));
+const TelemetryView = lazy(() => import('./views/TelemetryView').then((m) => ({ default: m.TelemetryView })));
+const ProjectsView = lazy(() => import('./views/ProjectsView').then((m) => ({ default: m.ProjectsView })));
+const CalendarView = lazy(() => import('./views/CalendarView').then((m) => ({ default: m.CalendarView })));
+const NotesView = lazy(() => import('./views/NotesView').then((m) => ({ default: m.NotesView })));
+const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
+const Onboarding = lazy(() => import('./components/Onboarding').then((m) => ({ default: m.Onboarding })));
 
 function resolveTheme(mode: 'system' | 'light' | 'dark'): 'light' | 'dark' {
   if (mode === 'light' || mode === 'dark') return mode;
@@ -183,11 +187,21 @@ export default function App() {
   }, [isPopoverWindow, phase, settings.motif]);
   const themeMotion = THEME_MOTION[settings.motif];
   const immersive = view === 'today' && settings.homeMode === 'calm';
+  // 跨过午夜：「今天」相关的统计、状态栏文字和页面都要换到新的一天
+  const today = useToday();
   const todayStats = useMemo(
     () => computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours),
-    [focusSessions, projects, settings.dailyGoalHours, tasks],
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today 变化时需要重新计算
+    [focusSessions, projects, settings.dailyGoalHours, tasks, today],
   );
-  const weekly = useMemo(() => computeWeeklyTelemetry(tasks, focusSessions), [focusSessions, tasks]);
+  const weekly = useMemo(
+    () => computeWeeklyTelemetry(tasks, focusSessions),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- today 变化时需要重新计算
+    [focusSessions, tasks, today],
+  );
+  useEffect(() => {
+    if (phase === 'ready') useSandglassStore.getState().syncTrayAndBadge();
+  }, [phase, today]);
 
   if (phase === 'loading') {
     return (
@@ -240,7 +254,7 @@ export default function App() {
     return (
       <MotionConfig reducedMotion={reducedMotionSetting}>
         <div className="h-full w-full p-1">
-          <PopoverApp />
+          <PopoverApp key={today} />
         </div>
         <ConfirmDialog />
         {toastNode}
@@ -511,19 +525,21 @@ export default function App() {
           <main className={immersive ? 'min-h-0 flex-1 overflow-hidden' : 'min-h-0 flex-1 overflow-y-auto px-6 pb-6 pt-1'}>
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
-                key={view}
+                key={`${view}-${today}`}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
                 transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
                 className={immersive ? 'h-full' : undefined}
               >
-                {view === 'today' && <TodayView />}
-                {view === 'telemetry' && <TelemetryView />}
-                {view === 'projects' && <ProjectsView />}
-                {view === 'calendar' && <CalendarView />}
-                {view === 'notes' && <NotesView />}
-                {view === 'settings' && <SettingsView />}
+                <Suspense fallback={null}>
+                  {view === 'today' && <TodayView />}
+                  {view === 'telemetry' && <TelemetryView />}
+                  {view === 'projects' && <ProjectsView />}
+                  {view === 'calendar' && <CalendarView />}
+                  {view === 'notes' && <NotesView />}
+                  {view === 'settings' && <SettingsView />}
+                </Suspense>
               </motion.div>
             </AnimatePresence>
           </main>
@@ -554,6 +570,15 @@ export default function App() {
 
       {/* Full-Screen Focus Overlay */}
       <HyperfocusOverlay />
+
+      {/* 首次启动引导 */}
+      <AnimatePresence>
+        {!settings.onboarded && (
+          <Suspense fallback={null}>
+            <Onboarding />
+          </Suspense>
+        )}
+      </AnimatePresence>
 
       <ConfirmDialog />
 

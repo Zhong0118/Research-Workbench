@@ -111,6 +111,8 @@ export function normalizeSnapshot(snapshot: RawSnapshot): SandglassSnapshot {
       ...DEFAULT_SETTINGS,
       ...rawSettings,
       preferredSound,
+      // 已存在的快照没有该字段 = 旧版本老用户，不能再弹首启引导（其中「从空白开始」会清数据）
+      onboarded: rawSettings.onboarded ?? true,
       statusBar: {
         ...DEFAULT_SETTINGS.statusBar,
         ...(rawSettings.statusBar ?? {}),

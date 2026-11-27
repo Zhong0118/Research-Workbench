@@ -107,7 +107,8 @@ function useHomeModel() {
       }
     }
     list.sort((a, b) => (a.deliverable.targetDate ?? '9999').localeCompare(b.deliverable.targetDate ?? '9999'));
-    return { list: list.slice(0, 5), nearCount: list.filter((x) => x.near).length, total: list.length };
+    const planned = projects.some((p) => p.deliverables.length > 0);
+    return { list: list.slice(0, 5), nearCount: list.filter((x) => x.near).length, total: list.length, planned };
   }, [projects]);
 
   const liveFocusMinutes = todayStats.focusMinutes + (timerActive ? Math.floor(elapsedSeconds / 60) : 0);
@@ -959,7 +960,7 @@ function SideColumn({ m }: { m: HomeModel }) {
       <motion.div variants={tm.item}>
         {deliverables.list.length === 0 ? (
           <p className="py-4 text-xs" style={{ color: 'var(--ink-muted)' }}>
-            所有已规划的交付物都已交付。
+            {deliverables.planned ? '所有已规划的交付物都已交付。' : '还没有规划交付物——在项目工作台点「新增交付物」。'}
           </p>
         ) : (
           deliverables.list.map(({ project, deliverable: d }) => {

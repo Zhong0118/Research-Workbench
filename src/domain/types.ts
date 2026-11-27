@@ -161,6 +161,8 @@ export interface AppSettings {
   dailyGoalHours: number;
   /** 首页形态：意境态 / 推进态（记住上次） */
   homeMode: 'calm' | 'detail';
+  /** 是否已走过首次启动引导 */
+  onboarded: boolean;
   pomodoroMinutes: number;
   reviewReminderTime: string;
   notificationsEnabled: boolean;

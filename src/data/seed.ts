@@ -18,6 +18,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   preferredSound: 'sand',
   dailyGoalHours: 5,
   homeMode: 'calm',
+  onboarded: false,
   pomodoroMinutes: 25,
   reviewReminderTime: '21:30',
   notificationsEnabled: true,

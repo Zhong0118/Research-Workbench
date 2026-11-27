@@ -218,6 +218,8 @@ interface SandglassStore {
   toggleSound: () => Promise<void>;
   importSnapshot: (data: unknown) => Promise<{ ok: boolean; error?: string }>;
   resetDemoData: () => Promise<boolean>;
+  /** 首次启动引导结束：保存主题选择，可选择清空示例数据从空白开始 */
+  completeOnboarding: (opts: { startFresh: boolean }) => Promise<void>;
   clearAllData: () => Promise<boolean>;
   syncTrayAndBadge: () => void;
 }
@@ -1216,7 +1218,7 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
       focusSessions: Array.isArray(raw.focusSessions) ? raw.focusSessions : [],
       dailyReviews: Array.isArray(raw.dailyReviews) ? raw.dailyReviews : [],
       notes: Array.isArray(raw.notes) ? raw.notes : [],
-      settings: { ...DEFAULT_SETTINGS, ...(raw.settings ?? {}) },
+      settings: { ...(raw.settings ?? {}), onboarded: true },
     });
     set({
       ...normalized,
@@ -1236,14 +1238,32 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
     });
     if (!ok) return false;
     const seed = createSeedSnapshot();
+    // 只替换数据，保留用户自己的主题、状态栏与专注设置
     set({
       ...seed,
+      settings: { ...get().settings, statusBar: { ...get().settings.statusBar, pinnedDdlProjectId: null } },
       selectedProjectId: seed.projects[0]?.id ?? null,
     });
     await get().persist();
     await get().flushPersist();
     get().showToast('已重置为多项目演示数据');
     return true;
+  },
+
+  completeOnboarding: async ({ startFresh }) => {
+    set((s) => ({
+      settings: {
+        ...s.settings,
+        onboarded: true,
+        statusBar: startFresh ? { ...s.settings.statusBar, pinnedDdlProjectId: null } : s.settings.statusBar,
+      },
+      ...(startFresh
+        ? { projects: [], tasks: [], focusSessions: [], dailyReviews: [], notes: [], selectedProjectId: null }
+        : {}),
+    }));
+    await get().persist();
+    await get().flushPersist();
+    get().syncTrayAndBadge();
   },
 
   clearAllData: async () => {
