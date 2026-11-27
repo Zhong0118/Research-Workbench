@@ -8,6 +8,7 @@ import { useAppearance } from '../hooks/useAppearance';
 import { THEME_MOTION } from '../theme/motion';
 import { HeroScene } from './hero/HeroScene';
 import { MotifIcon } from './MotifIcon';
+import { ConceptMap } from './ConceptMap';
 
 /**
  * 首次启动引导（只出现一次）：
@@ -40,7 +41,10 @@ export function Onboarding() {
       <div data-tauri-drag-region className="absolute inset-x-0 top-0 h-10" />
 
       <motion.div key={`${step}-${settings.motif}`} variants={tm.container} initial="hidden" animate="show" className="flex w-full max-w-[640px] flex-col items-center text-center">
-        <motion.div variants={tm.item} style={{ width: 'clamp(150px, 28vh, 230px)', height: 'clamp(150px, 28vh, 230px)' }}>
+        <motion.div
+          variants={tm.item}
+          style={step === 0 ? { width: 'clamp(150px, 28vh, 230px)', height: 'clamp(150px, 28vh, 230px)' } : { width: 'clamp(90px, 13vh, 130px)', height: 'clamp(90px, 13vh, 130px)' }}
+        >
           <HeroScene
             motif={settings.motif}
             appearance={appearance}
@@ -96,7 +100,7 @@ export function Onboarding() {
               })}
             </motion.div>
 
-            <motion.div variants={tm.item} className="mt-4 flex items-center gap-1 rounded-[var(--radius-md)] p-0.5 text-xs" style={{ background: 'var(--bg-window)', border: '1px solid var(--hairline)' }}>
+            <motion.div variants={tm.item} className="mt-4 flex items-center gap-1 rounded-[var(--radius-md)] p-0.5 text-xs" style={{ background: 'var(--badge-bg)', border: '1px solid var(--hairline)' }}>
               {(
                 [
                   { key: 'light', label: '浅色' },
@@ -172,7 +176,12 @@ export function Onboarding() {
               </button>
             </motion.div>
 
-            <motion.ul variants={tm.item} className="mt-7 flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+            <motion.div variants={tm.item} className="sg-l1 mt-5 w-full p-4">
+              <div className="sg-label mb-2.5">先认识几样东西</div>
+              <ConceptMap compact />
+            </motion.div>
+
+            <motion.ul variants={tm.item} className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-1.5 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
               <li>首页向下滚动 / ↓ 展开推进视图</li>
               <li>⌘K 搜索项目、任务、笔记</li>
               <li>点菜单栏图标随时开始专注</li>

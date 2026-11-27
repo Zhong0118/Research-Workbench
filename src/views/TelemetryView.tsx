@@ -15,9 +15,20 @@ import {
 import { desktopBridge } from '../platform/desktop';
 import { useSandglassStore } from '../store/useSandglassStore';
 import { buildMarkdownDailyReport, buildProjectPhaseReportMarkdown, renderDailyArtifactPng } from '../utils/artifactExport';
-import { formatHoursShort, formatTimeHHMM, todayIso } from '../utils/date';
+import { formatHoursShort, formatTimeHHMM, isoDateOfTs, todayIso } from '../utils/date';
 import { PixelMeter } from '../components/PixelMeter';
+import { ChartTooltip, TipRow } from '../components/ChartTooltip';
+import { useChartTip } from '../hooks/useChartTip';
+import { phaseCode, phaseName } from '../domain/phase';
 import { DELIVERABLE_STATUS_LABEL } from '../domain/types';
+
+const ARCHIVE_PAGE_SIZE = 4;
+const WEEKDAY = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
+const dayTitle = (iso: string) => {
+  const [y, m, d] = iso.split('-').map(Number);
+  return `${m}月${d}日 ${WEEKDAY[new Date(y, m - 1, d).getDay()]}`;
+};
+type HeatCell = { date: string; focusMinutes: number; completedTasks: number; level: number };
 
 export function TelemetryView() {
   const {
@@ -35,16 +46,24 @@ export function TelemetryView() {
   const motif = MOTIFS[settings.motif];
   const review = dailyReviews.find((r) => r.date === today);
 
-  const [hoveredDay, setHoveredDay] = useState<{ date: string; focusMinutes: number; completedTasks: number } | null>(null);
-  const [stakeholderFilter, setStakeholderFilter] = useState('全部');
+  const heatTip = useChartTip<HeatCell>();
+  const trendTip = useChartTip<{ idx: number }>();
+  // 档案按项目筛选（项目是第一身份），并分页
+  const [archiveProject, setArchiveProject] = useState<string>('all');
+  const [archivePage, setArchivePage] = useState(0);
 
-  const stakeholders = useMemo(() => {
-    const set = new Set<string>(['全部']);
-    for (const p of projects) {
-      if (p.stakeholder) set.add(p.stakeholder);
+  /** 每天各项目的专注分钟（悬停热力图时显示当天投到了哪些项目） */
+  const dayProjectMinutes = useMemo(() => {
+    const map = new Map<string, Map<string | null, number>>();
+    for (const s of focusSessions) {
+      const d = isoDateOfTs(s.endedAt);
+      const m = map.get(d) ?? new Map<string | null, number>();
+      m.set(s.projectId, (m.get(s.projectId) ?? 0) + s.durationMinutes);
+      map.set(d, m);
     }
-    return [...set];
-  }, [projects]);
+    return map;
+  }, [focusSessions]);
+  const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
 
   const phaseArchive = useMemo(() => {
     const list: Array<{
@@ -54,7 +73,7 @@ export function TelemetryView() {
       deliveredCount: number;
     }> = [];
     for (const p of projects) {
-      if (stakeholderFilter !== '全部' && p.stakeholder !== stakeholderFilter) continue;
+      if (archiveProject !== 'all' && p.id !== archiveProject) continue;
       for (const ms of p.milestones) {
         if (!ms.done && !ms.summary.trim()) continue;
         const relDel = p.deliverables.filter((d) => d.milestoneId === ms.id);
@@ -67,7 +86,10 @@ export function TelemetryView() {
       }
     }
     return list.sort((a, b) => b.milestone.date.localeCompare(a.milestone.date));
-  }, [projects, stakeholderFilter]);
+  }, [projects, archiveProject]);
+  const archivePages = Math.max(1, Math.ceil(phaseArchive.length / ARCHIVE_PAGE_SIZE));
+  const safeArchivePage = Math.min(archivePage, archivePages - 1);
+  const archiveSlice = phaseArchive.slice(safeArchivePage * ARCHIVE_PAGE_SIZE, (safeArchivePage + 1) * ARCHIVE_PAGE_SIZE);
 
   const todayStats = useMemo(
     () => computeTodayStats(tasks, projects, focusSessions, settings.dailyGoalHours),
@@ -232,8 +254,17 @@ export function TelemetryView() {
                   <span>{Math.round(maxTrendMins / 2)}m</span>
                   <span>0m</span>
                 </div>
-                <div className="relative h-[134px]">
+                <div ref={trendTip.ref} className="relative h-[134px]" onMouseLeave={trendTip.hide}>
                   <svg viewBox="0 0 420 112" preserveAspectRatio="none" className="h-[112px] w-full overflow-visible">
+                    {trendTip.tip && (
+                      <rect
+                        x={trendTip.tip.data.idx * 30}
+                        y="0"
+                        width="30"
+                        height="112"
+                        fill="var(--badge-bg)"
+                      />
+                    )}
                     <line x1="0" y1="0" x2="420" y2="0" stroke="var(--hairline)" strokeDasharray="3 3" />
                     <line x1="0" y1="56" x2="420" y2="56" stroke="var(--hairline)" strokeDasharray="3 3" />
                     <line x1="0" y1="112" x2="420" y2="112" stroke="var(--hairline)" />
@@ -249,10 +280,8 @@ export function TelemetryView() {
                           width="16"
                           height={h}
                           rx="4"
-                          fill={isToday ? 'var(--accent)' : 'var(--heat-2)'}
-                        >
-                          <title>{`${pt.date} · 专注 ${pt.focusMinutes}m · 完成 ${pt.completedTasks} 项`}</title>
-                        </rect>
+                          fill={isToday || trendTip.tip?.data.idx === idx ? 'var(--accent)' : 'var(--heat-2)'}
+                        />
                       );
                     })}
                     {/* Completed task polyline + dots */}
@@ -284,7 +313,30 @@ export function TelemetryView() {
                         />
                       );
                     })}
+                    {/* 悬停热区：整列都能触发，不必精确指到柱子或圆点 */}
+                    {trend14.map((pt, idx) => (
+                      <rect
+                        key={`hit-${pt.date}`}
+                        x={idx * 30}
+                        y="0"
+                        width="30"
+                        height="112"
+                        fill="transparent"
+                        onMouseMove={(e) => trendTip.show(e, { idx })}
+                      />
+                    ))}
                   </svg>
+                  {trendTip.tip && trend14[trendTip.tip.data.idx] && (
+                    <ChartTooltip
+                      x={trendTip.tip.x}
+                      y={trendTip.tip.y}
+                      containerWidth={trendTip.tip.w}
+                      title={dayTitle(trend14[trendTip.tip.data.idx].date)}
+                    >
+                      <TipRow label="专注" value={formatHoursShort(trend14[trendTip.tip.data.idx].focusMinutes)} color="var(--heat-2)" />
+                      <TipRow label="完成任务" value={`${trend14[trendTip.tip.data.idx].completedTasks} 项`} color="var(--ink-primary)" />
+                    </ChartTooltip>
+                  )}
                   <div className="num mt-1.5 flex justify-between text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                     <span>{trend14[0]?.label}</span>
                     <span>{trend14[4]?.label}</span>
@@ -304,12 +356,10 @@ export function TelemetryView() {
               <div className="mb-2 flex items-center justify-between">
                 <h2 className="sg-section-title">近 13 周专注热力图</h2>
                 <span className="num text-xs" style={{ color: 'var(--ink-muted)' }}>
-                  {hoveredDay
-                    ? `${hoveredDay.date} · ${formatHoursShort(hoveredDay.focusMinutes)} · ${hoveredDay.completedTasks} 项`
-                    : `91 天 · 连续记录 ${weekly.streakDays} 天`}
+                  91 天 · 连续记录 {weekly.streakDays} 天
                 </span>
               </div>
-              <div className="grid grid-cols-[18px_minmax(0,1fr)] gap-1.5">
+              <div ref={heatTip.ref} className="relative grid grid-cols-[18px_minmax(0,1fr)] gap-1.5" onMouseLeave={heatTip.hide}>
                 <div className="flex flex-col justify-between py-0.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                   <span>一</span>
                   <span>四</span>
@@ -320,14 +370,53 @@ export function TelemetryView() {
                     <button
                       key={cell.date}
                       type="button"
-                      onMouseEnter={() => setHoveredDay(cell)}
-                      onMouseLeave={() => setHoveredDay(null)}
+                      onMouseMove={(e) => heatTip.show(e, cell)}
+                      onFocus={(e) => {
+                        const r = e.currentTarget.getBoundingClientRect();
+                        heatTip.show({ clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 } as React.MouseEvent, cell);
+                      }}
+                      onBlur={heatTip.hide}
                       className="aspect-square rounded-[var(--radius-sm)] transition-transform hover:scale-125"
-                      style={{ background: `var(--heat-${cell.level})` }}
+                      style={{
+                        background: `var(--heat-${cell.level})`,
+                        outline: heatTip.tip?.data.date === cell.date ? '1.5px solid var(--ink-primary)' : undefined,
+                        outlineOffset: 1,
+                      }}
                       aria-label={`${cell.date} 专注 ${cell.focusMinutes} 分钟`}
                     />
                   ))}
                 </div>
+                {heatTip.tip && (
+                  <ChartTooltip
+                    x={heatTip.tip.x}
+                    y={heatTip.tip.y}
+                    containerWidth={heatTip.tip.w}
+                    title={dayTitle(heatTip.tip.data.date)}
+                  >
+                    {heatTip.tip.data.focusMinutes === 0 && heatTip.tip.data.completedTasks === 0 ? (
+                      <span style={{ color: 'var(--ink-muted)' }}>这天没有记录</span>
+                    ) : (
+                      <>
+                        <TipRow label="专注" value={formatHoursShort(heatTip.tip.data.focusMinutes)} />
+                        <TipRow label="完成任务" value={`${heatTip.tip.data.completedTasks} 项`} />
+                        {[...(dayProjectMinutes.get(heatTip.tip.data.date)?.entries() ?? [])]
+                          .sort((a, b) => b[1] - a[1])
+                          .slice(0, 4)
+                          .map(([pid, mins]) => {
+                            const proj = pid ? projectById.get(pid) : undefined;
+                            return (
+                              <TipRow
+                                key={pid ?? 'free'}
+                                label={proj?.title ?? '自由专注'}
+                                value={formatHoursShort(mins)}
+                                color={proj?.color ?? 'var(--hairline-strong)'}
+                              />
+                            );
+                          })}
+                      </>
+                    )}
+                  </ChartTooltip>
+                )}
               </div>
               <div className="mt-2.5 flex items-center justify-end gap-1.5 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
                 <span>少</span>
@@ -344,7 +433,7 @@ export function TelemetryView() {
 
             {/* Deep Flow Distribution */}
             <div
-              className="flex flex-col justify-between pt-4"              style={{ borderTop: '1px solid var(--hairline)' }}
+              className="flex flex-col pt-4" style={{ borderTop: '1px solid var(--hairline)' }}
             >
               <div>
                 <h2 className="sg-section-title">专注深度分布</h2>
@@ -352,7 +441,7 @@ export function TelemetryView() {
                   均值 {deepFlow.averageSessionMinutes}m · 最长 {deepFlow.longestSessionMinutes}m
                 </p>
               </div>
-              <div className="mt-3 flex flex-col gap-2.5 text-xs">
+              <div className="mt-4 flex flex-col gap-3 text-xs">
                 {[
                   { label: '深度专注 (≥30m)', count: deepFlow.deepCount, color: 'var(--accent)' },
                   { label: '标准番茄 (15-29m)', count: deepFlow.standardCount, color: 'var(--heat-2)' },
@@ -461,20 +550,27 @@ export function TelemetryView() {
             <div className="mb-3.5 flex flex-wrap items-center justify-between gap-2">
               <h2 className="sg-section-title">阶段性总结与交付档案</h2>
               <div className="flex flex-wrap gap-1">
-                {stakeholders.map((st) => (
-                  <button
-                    key={st}
-                    type="button"
-                    onClick={() => setStakeholderFilter(st)}
-                    className="rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-medium"
-                    style={{
-                      background: stakeholderFilter === st ? 'var(--accent-soft)' : 'transparent',
-                      color: stakeholderFilter === st ? 'var(--accent-ink)' : 'var(--ink-secondary)',
-                    }}
-                  >
-                    {st}
-                  </button>
-                ))}
+                {[{ id: 'all', title: '全部项目', color: '' }, ...projects].map((p) => {
+                  const on = archiveProject === p.id;
+                  return (
+                    <button
+                      key={p.id}
+                      type="button"
+                      onClick={() => {
+                        setArchiveProject(p.id);
+                        setArchivePage(0);
+                      }}
+                      className="flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-0.5 text-[11px] font-medium"
+                      style={{
+                        background: on ? 'var(--accent-soft)' : 'transparent',
+                        color: on ? 'var(--accent-ink)' : 'var(--ink-secondary)',
+                      }}
+                    >
+                      {p.color && <span className="h-1.5 w-1.5 rounded-[var(--radius-dot)]" style={{ background: p.color }} />}
+                      <span className="max-w-[140px] truncate">{p.title}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
@@ -484,7 +580,7 @@ export function TelemetryView() {
                   在项目工作台或时间轴填写阶段总结后，将自动汇总归档在此
                 </div>
               ) : (
-                phaseArchive.map(({ project, milestone, deliverablesCount, deliveredCount }) => {
+                archiveSlice.map(({ project, milestone, deliverablesCount, deliveredCount }) => {
                   const relDeliverables = project.deliverables.filter(
                     (d) => d.milestoneId === milestone.id,
                   );
@@ -497,15 +593,10 @@ export function TelemetryView() {
                             style={{ background: project.color }}
                           />
                           <strong className="font-bold">{project.title}</strong>
-                          <span style={{ color: 'var(--ink-secondary)' }}>· {milestone.title}</span>
-                          {project.stakeholder && (
-                            <span
-                              className="rounded-[var(--radius-sm)] px-1.5 py-0.5 text-[11px]"
-                              style={{ background: 'var(--bg-surface)', color: 'var(--ink-muted)' }}
-                            >
-                              {project.stakeholder}
-                            </span>
-                          )}
+                          <span style={{ color: 'var(--ink-muted)' }}>›</span>
+                          <span style={{ color: 'var(--ink-secondary)' }}>
+                            {phaseCode(project.milestones.indexOf(milestone))} · {phaseName(milestone.title)}
+                          </span>
                         </div>
                         <div className="flex items-center gap-2 text-[11px]">
                           <span className="font-mono-num" style={{ color: 'var(--ink-muted)' }}>
@@ -554,6 +645,48 @@ export function TelemetryView() {
                 })
               )}
             </div>
+            {archivePages > 1 && (
+              <div className="mt-3 flex items-center justify-between text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
+                <span className="num">
+                  共 {phaseArchive.length} 个阶段 · 第 {safeArchivePage + 1} / {archivePages} 页
+                </span>
+                <div className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    disabled={safeArchivePage === 0}
+                    onClick={() => setArchivePage(safeArchivePage - 1)}
+                    className="rounded-[var(--radius-sm)] px-2 py-1 font-medium enabled:hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                    style={{ color: 'var(--ink-secondary)' }}
+                  >
+                    ← 上一页
+                  </button>
+                  {Array.from({ length: archivePages }, (_, i) => (
+                    <button
+                      key={i}
+                      type="button"
+                      onClick={() => setArchivePage(i)}
+                      aria-current={i === safeArchivePage ? 'page' : undefined}
+                      className="num h-6 min-w-6 rounded-[var(--radius-sm)] px-1.5 font-semibold"
+                      style={{
+                        background: i === safeArchivePage ? 'var(--accent-soft)' : 'transparent',
+                        color: i === safeArchivePage ? 'var(--accent-ink)' : 'var(--ink-secondary)',
+                      }}
+                    >
+                      {i + 1}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    disabled={safeArchivePage >= archivePages - 1}
+                    onClick={() => setArchivePage(safeArchivePage + 1)}
+                    className="rounded-[var(--radius-sm)] px-2 py-1 font-medium enabled:hover:bg-[var(--bg-hover)] disabled:opacity-40"
+                    style={{ color: 'var(--ink-secondary)' }}
+                  >
+                    下一页 →
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         </div>
 

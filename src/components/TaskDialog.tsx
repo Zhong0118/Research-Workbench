@@ -280,7 +280,7 @@ export function TaskDialog() {
                 onClick={() => setActivePopover(activePopover === 'project' ? null : 'project')}
                 className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
                 style={{
-                  background: selectedProject ? 'var(--accent-soft)' : 'var(--bg-window)',
+                  background: selectedProject ? 'var(--accent-soft)' : 'var(--badge-bg)',
                   color: selectedProject ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                 }}
               >
@@ -345,7 +345,7 @@ export function TaskDialog() {
                   onClick={() => setActivePopover(activePopover === 'milestone' ? null : 'milestone')}
                   className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
                   style={{
-                    background: selectedMilestone ? 'var(--accent-soft)' : 'var(--bg-window)',
+                    background: selectedMilestone ? 'var(--accent-soft)' : 'var(--badge-bg)',
                     color: selectedMilestone ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                   }}
                 >
@@ -404,7 +404,7 @@ export function TaskDialog() {
                   onClick={() => setActivePopover(activePopover === 'deliverable' ? null : 'deliverable')}
                   className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors hover:bg-[var(--bg-hover)]"
                   style={{
-                    background: selectedDeliverable ? 'var(--accent-soft)' : 'var(--bg-window)',
+                    background: selectedDeliverable ? 'var(--accent-soft)' : 'var(--badge-bg)',
                     color: selectedDeliverable ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                   }}
                 >
@@ -458,7 +458,7 @@ export function TaskDialog() {
               onClick={() => setIsFocus((v) => !v)}
               className="flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors"
               style={{
-                background: isFocus ? 'var(--accent-soft)' : 'var(--bg-window)',
+                background: isFocus ? 'var(--accent-soft)' : 'var(--badge-bg)',
                 color: isFocus ? 'var(--accent-ink)' : 'var(--ink-secondary)',
               }}
             >
@@ -472,7 +472,7 @@ export function TaskDialog() {
               onClick={() => setActivePopover(activePopover === 'schedule' ? null : 'schedule')}
               className="font-mono-num flex h-8 items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium transition-colors"
               style={{
-                background: scheduledDate ? 'var(--accent-soft)' : 'var(--bg-window)',
+                background: scheduledDate ? 'var(--accent-soft)' : 'var(--badge-bg)',
                 color: scheduledDate ? 'var(--accent-ink)' : 'var(--ink-secondary)',
               }}
             >
@@ -489,7 +489,7 @@ export function TaskDialog() {
           {activePopover === 'schedule' && (
             <div
               className="mt-3 grid grid-cols-1 gap-2.5 rounded-[var(--radius-md)] p-3 text-xs sm:grid-cols-3"
-              style={{ background: 'var(--bg-window)', border: '1px solid var(--hairline)' }}
+              style={{ background: 'var(--badge-bg)', border: '1px solid var(--hairline)' }}
             >
               <div>
                 <label className="mb-1 block font-medium" style={{ color: 'var(--ink-muted)' }}>
@@ -557,7 +557,7 @@ export function TaskDialog() {
                     onClick={() => setDueDate(opt.val)}
                     className="rounded-[var(--radius-sm)] px-2 py-1 font-medium transition-colors"
                     style={{
-                      background: dueDate === opt.val ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      background: dueDate === opt.val ? 'var(--accent-soft)' : 'var(--badge-bg)',
                       color: dueDate === opt.val ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -570,7 +570,7 @@ export function TaskDialog() {
                   onChange={(e) => setDueDate(e.target.value)}
                   aria-label="自定义截止日期"
                   className="font-mono-num rounded-[var(--radius-sm)] px-2 py-1 text-xs outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  style={{ background: 'var(--badge-bg)', color: 'var(--ink-primary)' }}
                 />
               </div>
             </div>
@@ -589,7 +589,7 @@ export function TaskDialog() {
                     onClick={() => setPriority(p.key)}
                     className="flex items-center gap-1.5 rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
-                      background: priority === p.key ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      background: priority === p.key ? 'var(--accent-soft)' : 'var(--badge-bg)',
                       color: priority === p.key ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -634,7 +634,7 @@ export function TaskDialog() {
                     onClick={() => setBoardStatus(st)}
                     className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
-                      background: boardStatus === st ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      background: boardStatus === st ? 'var(--accent-soft)' : 'var(--badge-bg)',
                       color: boardStatus === st ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -657,7 +657,7 @@ export function TaskDialog() {
                     onClick={() => setEstimatedMinutes(m)}
                     className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
-                      background: estimatedMinutes === m ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      background: estimatedMinutes === m ? 'var(--accent-soft)' : 'var(--badge-bg)',
                       color: estimatedMinutes === m ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -680,7 +680,7 @@ export function TaskDialog() {
                     onClick={() => setRecurrence(r.key)}
                     className="rounded-[var(--radius-sm)] px-2.5 py-1 font-medium transition-colors"
                     style={{
-                      background: recurrence === r.key ? 'var(--accent-soft)' : 'var(--bg-window)',
+                      background: recurrence === r.key ? 'var(--accent-soft)' : 'var(--badge-bg)',
                       color: recurrence === r.key ? 'var(--accent-ink)' : 'var(--ink-secondary)',
                     }}
                   >
@@ -758,7 +758,7 @@ export function TaskDialog() {
                   }}
                   placeholder="添加可执行子步骤，回车添加…"
                   className="flex-1 rounded-[var(--radius-sm)] px-3 py-1.5 text-xs outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  style={{ background: 'var(--badge-bg)', color: 'var(--ink-primary)' }}
                 />
                 <button
                   type="button"

@@ -10,6 +10,7 @@ import {
   FolderOpen,
   ArrowUpRight,
   PackageCheck,
+  Flag,
 } from 'lucide-react';
 import { computeProjectDailyPulse, computeProjectHealth } from '../domain/telemetry';
 import { DELIVERABLE_STATUS_LABEL, type DeliverableStatus } from '../domain/types';
@@ -24,6 +25,7 @@ import {
   todayIso,
   weekdayShort,
 } from '../utils/date';
+import { phaseCode, phaseName } from '../domain/phase';
 
 export function CalendarView() {
   const {
@@ -261,12 +263,19 @@ export function CalendarView() {
                   return (
                     <div
                       key={p.id}
-                      style={{ borderBottom: '1px solid var(--hairline-strong)' }}
+                      // 每个项目一整组共用项目色：左侧色脊 + 极淡底色，阶段条与投入点阵也用项目色
+                      style={{
+                        borderBottom: '1px solid var(--hairline-strong)',
+                        boxShadow: `inset 3px 0 0 ${p.color}`,
+                      }}
                     >
                       {/* Project Summary Track + Real Effort Micro-Pixel Pulse */}
                       <div
                         className="grid items-center px-4 py-3"
-                        style={{ gridTemplateColumns: '248px minmax(0, 1fr)' }}
+                        style={{
+                          gridTemplateColumns: '248px minmax(0, 1fr)',
+                          background: `color-mix(in srgb, ${p.color} 7%, transparent)`,
+                        }}
                       >
                         <div className="min-w-0 pr-3">
                           <div className="flex items-center gap-1.5">
@@ -294,8 +303,7 @@ export function CalendarView() {
                             </button>
                           </div>
                           <div className="font-mono-num mt-0.5 pl-6 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                            {p.stakeholder ? `${p.stakeholder} · ` : ''}
-                            {item.progressPercent}% · {formatHoursShort(item.totalFocusMinutes)}
+                            #{p.tag} · {item.progressPercent}% · {formatHoursShort(item.totalFocusMinutes)}
                           </div>
                         </div>
 
@@ -327,13 +335,13 @@ export function CalendarView() {
                                 style={{
                                   left: `${projBar.leftPct}%`,
                                   width: `${projBar.widthPct}%`,
-                                  background: 'var(--bg-window)',
+                                  background: `color-mix(in srgb, ${p.color} 12%, var(--bg-surface))`,
                                   border: `1px solid ${p.color}`,
                                 }}
                               >
                                 <div
                                   className="h-full"
-                                  style={{ width: `${item.progressPercent}%`, background: p.color, opacity: 0.28 }}
+                                  style={{ width: `${item.progressPercent}%`, background: p.color, opacity: 0.5 }}
                                 />
                                 <span
                                   className="font-mono-num absolute right-1.5 text-[11px] font-bold"
@@ -356,7 +364,12 @@ export function CalendarView() {
                                 key={cell.date}
                                 title={`${p.title} · ${cell.date} · 专注 ${cell.minutes}m / 完成 ${cell.completed} 项`}
                                 className="block h-2 rounded-[var(--radius-dot)]"
-                                style={{ background: `var(--heat-${cell.level})` }}
+                                style={{
+                                  background:
+                                    cell.level === 0
+                                      ? 'var(--heat-0)'
+                                      : `color-mix(in srgb, ${p.color} ${[0, 32, 55, 78, 100][cell.level]}%, transparent)`,
+                                }}
                               />
                             ))}
                           </div>
@@ -387,19 +400,20 @@ export function CalendarView() {
                               className="grid cursor-pointer items-center px-4 py-2 transition-colors hover:bg-[var(--bg-elevated)]"
                               style={{
                                 gridTemplateColumns: '248px minmax(0, 1fr)',
-                                background: isSelected ? 'var(--accent-soft)' : undefined,
+                                background: isSelected ? `color-mix(in srgb, ${p.color} 12%, transparent)` : undefined,
                                 borderTop: '1px solid var(--hairline)',
                               }}
                             >
                               <div className="flex min-w-0 items-center gap-1.5 pl-6 pr-3 text-xs">
                                 <span
-                                  className="font-mono-num shrink-0 font-bold"
-                                  style={{ color: ms.done ? 'var(--success)' : 'var(--accent-ink)' }}
+                                  className="font-mono-num flex shrink-0 items-center gap-0.5 font-bold"
+                                  style={{ color: p.color }}
                                 >
-                                  M{mIdx + 1}
+                                  {ms.done ? <Check size={11} strokeWidth={3} /> : <Flag size={10} strokeWidth={2.5} />}
+                                  {phaseCode(mIdx)}
                                 </span>
                                 <span className="truncate font-medium" style={{ color: 'var(--ink-secondary)' }}>
-                                  {ms.title.replace(/^阶段[一二三四五六七八九十\d]+[：:]\s*/, '')}
+                                  {phaseName(ms.title)}
                                 </span>
                                 {ms.summary && (
                                   <span
@@ -431,17 +445,20 @@ export function CalendarView() {
                                     style={{
                                       left: `${bar.leftPct}%`,
                                       width: `${bar.widthPct}%`,
-                                      background: ms.done ? 'var(--success-soft)' : 'var(--bg-window)',
-                                      border: `1px solid ${ms.done ? 'var(--success)' : isSelected ? 'var(--accent)' : 'var(--hairline-strong)'}`,
-                                      color: ms.done ? 'var(--success)' : 'var(--ink-primary)',
+                                      background: ms.done
+                                        ? `color-mix(in srgb, ${p.color} 30%, var(--bg-surface))`
+                                        : `color-mix(in srgb, ${p.color} 10%, var(--bg-surface))`,
+                                      border: `${isSelected ? 2 : 1}px solid ${p.color}`,
+                                      borderStyle: ms.done || isSelected ? 'solid' : 'dashed',
+                                      color: 'var(--ink-primary)',
                                     }}
                                   >
                                     <div
                                       className="pointer-events-none absolute inset-y-0 left-0"
                                       style={{
                                         width: `${msPct}%`,
-                                        background: ms.done ? 'var(--success)' : p.color,
-                                        opacity: 0.16,
+                                        background: p.color,
+                                        opacity: ms.done ? 0 : 0.3,
                                       }}
                                     />
                                     <span className="relative z-10 truncate">
@@ -495,7 +512,7 @@ export function CalendarView() {
                             .then((r) => showToast(r.message))
                         }
                         className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
-                        style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
+                        style={{ background: 'var(--badge-bg)', color: 'var(--ink-secondary)' }}
                       >
                         <FolderOpen size={12} />
                         打开目录
@@ -510,7 +527,7 @@ export function CalendarView() {
                         })
                       }
                       className="flex h-7 items-center gap-1 rounded-[var(--radius-sm)] px-2.5 text-xs font-medium hover:bg-[var(--bg-hover)]"
-                      style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                      style={{ background: 'var(--badge-bg)', color: 'var(--ink-primary)' }}
                     >
                       <Plus size={12} />
                       阶段小任务

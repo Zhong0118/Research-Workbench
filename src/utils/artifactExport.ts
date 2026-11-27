@@ -44,7 +44,7 @@ export function buildProjectPhaseReportMarkdown(
     `# ${project.title}${targetMilestone ? ` · ${targetMilestone.title}` : ''}`,
     '',
     `- **报告日期**：${todayIso()}`,
-    ...(project.stakeholder ? [`- **作用对象 / 归属方**：${project.stakeholder}`] : []),
+    ...(project.stakeholder ? [`- **服务对象**：${project.stakeholder}`] : []),
     ...(targetMilestone
       ? [`- **阶段周期**：${targetMilestone.startDate} ~ ${targetMilestone.date}（${targetMilestone.done ? '已完成' : '推进中'}）`]
       : [`- **项目周期**：${project.startDate} ~ ${project.deadline ?? '持续推进'}`]),

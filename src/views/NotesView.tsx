@@ -8,6 +8,7 @@ import { Plus, Trash2, ExternalLink, BookOpen, FlaskConical, FileText, Users, Ch
 import {
   NOTE_TEMPLATE_LABEL,
   READING_STATUS_LABEL,
+  type NoteItem,
   type NoteTemplate,
   type ReadingStatus,
 } from '../domain/types';
@@ -22,6 +23,15 @@ const TEMPLATES: Array<{ key: NoteTemplate; icon: React.ReactNode }> = [
   { key: 'literature', icon: <BookOpen size={13} /> },
 ];
 
+type NoteSort = 'updated' | 'created' | 'project' | 'type';
+const NOTE_SORT_LABEL: Record<NoteSort, string> = {
+  updated: '最近编辑',
+  created: '创建时间',
+  project: '按项目',
+  type: '按类型',
+};
+const NOTE_SORT_KEY = 'sandglass.notes.sort';
+
 export function NotesView() {
   const { notes, projects, addNote, updateNote, deleteNote } = useSandglassStore();
   const [filter, setFilter] = useState<'all' | NoteTemplate>('all');
@@ -29,6 +39,18 @@ export function NotesView() {
   const [editorMode, setEditorMode] = useState<'split' | 'edit' | 'preview'>('split');
   const [createMenuOpen, setCreateMenuOpen] = useState(false);
   const [query, setQuery] = useState('');
+  const [sortBy, setSortBy] = useState<NoteSort>(() => {
+    const saved = typeof window !== 'undefined' ? window.localStorage.getItem(NOTE_SORT_KEY) : null;
+    return saved && saved in NOTE_SORT_LABEL ? (saved as NoteSort) : 'updated';
+  });
+  const changeSort = (next: NoteSort) => {
+    setSortBy(next);
+    try {
+      window.localStorage.setItem(NOTE_SORT_KEY, next);
+    } catch {
+      // 偏好写不进去不影响使用
+    }
+  };
   const pendingNoteId = useSandglassStore((st) => st.pendingNoteId);
   const consumePendingNote = useSandglassStore((st) => st.consumePendingNote);
   useEffect(() => {
@@ -39,14 +61,28 @@ export function NotesView() {
     consumePendingNote();
   }, [consumePendingNote, pendingNoteId]);
 
+  const projectById = useMemo(() => new Map(projects.map((p, i) => [p.id, { ...p, order: i }])), [projects]);
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    return notes
+    const list = notes
       .filter((n) => filter === 'all' || n.template === filter)
-      .filter((n) => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q))
-      .sort((a, b) => b.updatedAt - a.updatedAt);
-  }, [filter, notes, query]);
-  const projectColor = useMemo(() => new Map(projects.map((p) => [p.id, p.color])), [projects]);
+      .filter((n) => !q || n.title.toLowerCase().includes(q) || n.content.toLowerCase().includes(q));
+    const byTime = (a: NoteItem, b: NoteItem) =>
+      sortBy === 'created' ? b.createdAt - a.createdAt : b.updatedAt - a.updatedAt;
+    const projectRank = (n: NoteItem) => (n.projectId && projectById.has(n.projectId) ? projectById.get(n.projectId)!.order : Number.MAX_SAFE_INTEGER);
+    const typeRank = (n: NoteItem) => TEMPLATES.findIndex((t) => t.key === n.template);
+    return list.sort((a, b) => {
+      if (sortBy === 'project') return projectRank(a) - projectRank(b) || byTime(a, b);
+      if (sortBy === 'type') return typeRank(a) - typeRank(b) || byTime(a, b);
+      return byTime(a, b);
+    });
+  }, [filter, notes, projectById, query, sortBy]);
+  /** 按项目 / 类型排序时，在每组第一条前插入组标题 */
+  const groupOf = (n: NoteItem): string | null => {
+    if (sortBy === 'project') return n.projectId && projectById.has(n.projectId) ? projectById.get(n.projectId)!.title : '未关联项目';
+    if (sortBy === 'type') return NOTE_TEMPLATE_LABEL[n.template];
+    return null;
+  };
 
   const activeNote =
     filtered.find((n) => n.id === selectedId) ?? filtered[0] ?? notes[0] ?? null;
@@ -121,45 +157,88 @@ export function NotesView() {
           </div>
         </div>
 
-        <input
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-          placeholder="搜索标题或正文"
-          aria-label="搜索笔记"
-          className="mb-2 rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs outline-none placeholder:text-[var(--ink-muted)]"
-          style={{ background: 'var(--bg-surface)', border: '1px solid var(--hairline)', color: 'var(--ink-primary)' }}
-        />
+        <div className="mb-2 flex items-center gap-1.5">
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索标题或正文"
+            aria-label="搜索笔记"
+            className="min-w-0 flex-1 rounded-[var(--radius-md)] px-2.5 py-1.5 text-xs outline-none placeholder:text-[var(--ink-muted)]"
+          />
+          <select
+            aria-label="笔记排序"
+            value={sortBy}
+            onChange={(e) => changeSort(e.target.value as NoteSort)}
+            className="shrink-0 rounded-[var(--radius-md)] px-1.5 py-1.5 text-xs outline-none"
+          >
+            {(Object.keys(NOTE_SORT_LABEL) as NoteSort[]).map((k) => (
+              <option key={k} value={k}>
+                {NOTE_SORT_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </div>
         <div className="-mx-1 flex flex-1 flex-col overflow-y-auto">
           {filtered.length === 0 && (
             <p className="px-2 py-6 text-xs" style={{ color: 'var(--ink-muted)' }}>
               {query ? '没有匹配的笔记' : '还没有笔记，点「新建」选一个模板开始'}
             </p>
           )}
-          {filtered.map((n) => {
+          {filtered.map((n, idx) => {
             const isSel = activeNote?.id === n.id;
+            const group = groupOf(n);
+            const showGroup = group !== null && (idx === 0 || groupOf(filtered[idx - 1]) !== group);
+            const proj = n.projectId ? projectById.get(n.projectId) : undefined;
+            const stamp = sortBy === 'created' ? n.createdAt : n.updatedAt;
             return (
-              <button
-                key={n.id}
-                onClick={() => setSelectedId(n.id)}
-                className="rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-hover)]"
-                style={{
-                  background: isSel ? 'var(--bg-surface)' : undefined,
-                  boxShadow: isSel ? 'inset 2px 0 0 var(--accent)' : undefined,
-                }}
-              >
-                <div className="flex items-center gap-1.5 truncate text-[13px] font-medium" style={{ color: 'var(--ink-primary)' }}>
-                  {n.projectId && projectColor.get(n.projectId) && (
-                    <span className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]" style={{ background: projectColor.get(n.projectId) }} />
+              <div key={n.id} className="flex flex-col">
+                {showGroup && (
+                  <div className="sg-label flex items-center gap-1.5 px-3 pb-1 pt-3 first:pt-1">
+                    {sortBy === 'project' && (
+                      <span className="h-1.5 w-1.5 rounded-[var(--radius-dot)]" style={{ background: proj?.color ?? 'var(--hairline-strong)' }} />
+                    )}
+                    <span className="truncate">{group}</span>
+                  </div>
+                )}
+                <button
+                  onClick={() => setSelectedId(n.id)}
+                  className="relative rounded-[var(--radius-md)] px-3 py-2.5 text-left transition-colors hover:bg-[var(--bg-hover)]"
+                  style={{
+                    background: isSel ? 'var(--bg-surface)' : undefined,
+                    boxShadow: isSel ? 'var(--shadow-card)' : undefined,
+                  }}
+                >
+                  {/* 选中标记：只取直线段，上下各让出一个圆角，不跟着弧度弯 */}
+                  {isSel && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute left-0 w-[2px]"
+                      style={{ top: 'max(var(--radius-md), 6px)', bottom: 'max(var(--radius-md), 6px)', background: 'var(--accent)' }}
+                    />
                   )}
-                  <span className="truncate">{n.title || '未命名笔记'}</span>
-                </div>
-                <div className="num mt-1 flex items-center justify-between text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                  <span>{NOTE_TEMPLATE_LABEL[n.template]}</span>
-                  <span>
-                    {isoDateOfTs(n.updatedAt).slice(5)} {formatTimeHHMM(n.updatedAt)}
-                  </span>
-                </div>
-              </button>
+                  <div className="flex items-center gap-1.5 truncate text-[13px] font-medium" style={{ color: 'var(--ink-primary)' }}>
+                    <span className="shrink-0" style={{ color: 'var(--ink-muted)' }}>
+                      {TEMPLATES.find((t) => t.key === n.template)?.icon}
+                    </span>
+                    <span className="truncate">{n.title || '未命名笔记'}</span>
+                  </div>
+                  <div className="num mt-1 flex items-center justify-between gap-2 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    <span className="flex min-w-0 items-center gap-1">
+                      {proj ? (
+                        <>
+                          <span className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]" style={{ background: proj.color }} />
+                          <span className="truncate">{proj.title}</span>
+                        </>
+                      ) : (
+                        <span>{NOTE_TEMPLATE_LABEL[n.template]}</span>
+                      )}
+                    </span>
+                    <span className="shrink-0">
+                      {isoDateOfTs(stamp).slice(5)} {formatTimeHHMM(stamp)}
+                    </span>
+                  </div>
+                </button>
+              </div>
             );
           })}
         </div>
@@ -191,7 +270,7 @@ export function NotesView() {
                     void updateNote(activeNote.id, { projectId: e.target.value || null })
                   }
                   className="rounded-[var(--radius-lg)] px-2.5 py-1 text-xs font-medium outline-none"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-secondary)' }}
+                  style={{ background: 'var(--badge-bg)', color: 'var(--ink-secondary)' }}
                 >
                   <option value="">不关联项目</option>
                   {projects.map((p) => (
@@ -199,7 +278,7 @@ export function NotesView() {
                   ))}
                 </select>
 
-                <div className="flex rounded-[var(--radius-lg)] p-0.5 text-xs" style={{ background: 'var(--bg-window)' }}>
+                <div className="flex rounded-[var(--radius-lg)] p-0.5 text-xs" style={{ background: 'var(--badge-bg)' }}>
                   {(['edit', 'split', 'preview'] as const).map((m) => (
                     <button
                       key={m}
@@ -230,7 +309,7 @@ export function NotesView() {
             {activeNote.template === 'literature' && activeNote.literature && (
               <div
                 className="mb-3 grid grid-cols-1 gap-2 rounded-[var(--radius-md)] p-2 text-xs md:grid-cols-4"
-                style={{ background: 'var(--bg-window)' }}
+                style={{ background: 'var(--badge-bg)' }}
               >
                 <input
                   value={activeNote.literature.authors}

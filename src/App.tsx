@@ -23,7 +23,7 @@ import { soundEngine } from './utils/soundEngine';
 import { formatFriendlyDate, formatHoursShort, todayIso } from './utils/date';
 import { MotifIcon } from './components/MotifIcon';
 import { PixelMeter } from './components/PixelMeter';
-import { SandBurstEffect } from './components/SandBurstEffect';
+import { CompletionConfetti } from './components/CompletionConfetti';
 import { HyperfocusOverlay } from './components/HyperfocusOverlay';
 import { CommandPalette } from './components/CommandPalette';
 import { ConfirmDialog } from './components/ConfirmDialog';
@@ -33,12 +33,37 @@ import { PopoverApp } from './components/PopoverApp';
 import { useToday } from './hooks/useToday';
 
 // 页面按需加载：状态栏弹窗窗口只需要 PopoverApp，不再下载整套工作台（看板拖拽、Markdown 等）
-const TodayView = lazy(() => import('./views/TodayView').then((m) => ({ default: m.TodayView })));
-const TelemetryView = lazy(() => import('./views/TelemetryView').then((m) => ({ default: m.TelemetryView })));
-const ProjectsView = lazy(() => import('./views/ProjectsView').then((m) => ({ default: m.ProjectsView })));
-const CalendarView = lazy(() => import('./views/CalendarView').then((m) => ({ default: m.CalendarView })));
-const NotesView = lazy(() => import('./views/NotesView').then((m) => ({ default: m.NotesView })));
-const SettingsView = lazy(() => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })));
+const VIEW_LOADERS = {
+  today: () => import('./views/TodayView').then((m) => ({ default: m.TodayView })),
+  telemetry: () => import('./views/TelemetryView').then((m) => ({ default: m.TelemetryView })),
+  projects: () => import('./views/ProjectsView').then((m) => ({ default: m.ProjectsView })),
+  calendar: () => import('./views/CalendarView').then((m) => ({ default: m.CalendarView })),
+  notes: () => import('./views/NotesView').then((m) => ({ default: m.NotesView })),
+  settings: () => import('./views/SettingsView').then((m) => ({ default: m.SettingsView })),
+} satisfies Record<NavView, () => Promise<{ default: React.ComponentType }>>;
+const TodayView = lazy(VIEW_LOADERS.today);
+const TelemetryView = lazy(VIEW_LOADERS.telemetry);
+const ProjectsView = lazy(VIEW_LOADERS.projects);
+const CalendarView = lazy(VIEW_LOADERS.calendar);
+const NotesView = lazy(VIEW_LOADERS.notes);
+const SettingsView = lazy(VIEW_LOADERS.settings);
+// 主窗口启动时，首页代码与本地数据并行加载，而不是等数据读完再去下载页面
+if (currentWindowLabel() === 'main') void VIEW_LOADERS.today();
+
+/**
+ * 主窗口默认隐藏（tauri.conf visible:false），等数据与首屏页面都就绪、
+ * 至少画出一帧后再显示，避免「加载文字 → 空白 → 页面弹入」的启动卡顿。
+ */
+// 标记挂在 window 上：开发热更新重新执行本模块时不会再次弹出已藏到托盘的窗口
+const revealState = (typeof window !== 'undefined' ? window : {}) as { __sgMainRevealed?: boolean };
+const isMainRevealed = () => !!revealState.__sgMainRevealed;
+function revealMainWindow() {
+  if (isMainRevealed() || currentWindowLabel() !== 'main') return;
+  revealState.__sgMainRevealed = true;
+  void desktopBridge.showMainWindow();
+}
+if (typeof window !== 'undefined') window.setTimeout(revealMainWindow, 4000); // 兜底：任何异常都不让窗口一直隐藏
+
 const Onboarding = lazy(() => import('./components/Onboarding').then((m) => ({ default: m.Onboarding })));
 
 function resolveTheme(mode: 'system' | 'light' | 'dark'): 'light' | 'dark' {
@@ -60,7 +85,7 @@ export default function App() {
     view,
     timer,
     toast,
-    sandBurstTick,
+    celebrateTick,
     hydrate,
     initTimer,
     flushPersist,
@@ -203,6 +228,19 @@ export default function App() {
     if (phase === 'ready') useSandglassStore.getState().syncTrayAndBadge();
   }, [phase, today]);
 
+  useEffect(() => {
+    if (phase === 'loading' || isMainRevealed()) return;
+    let cancelled = false;
+    const loader = phase === 'ready' ? VIEW_LOADERS[useSandglassStore.getState().view] : null;
+    void (loader ? loader() : Promise.resolve()).finally(() => {
+      if (cancelled) return;
+      requestAnimationFrame(() => requestAnimationFrame(revealMainWindow));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [phase]);
+
   if (phase === 'loading') {
     return (
       <div className="flex h-full items-center justify-center text-sm" style={{ color: 'var(--ink-muted)' }}>
@@ -256,6 +294,7 @@ export default function App() {
         <div className="h-full w-full p-1">
           <PopoverApp key={today} />
         </div>
+        <CompletionConfetti tick={celebrateTick} motif={settings.motif} motion={settings.motion} />
         <ConfirmDialog />
         {toastNode}
       </MotionConfig>
@@ -585,8 +624,8 @@ export default function App() {
       {/* ⌘K Command Palette */}
       <CommandPalette />
 
-      {/* 完成反馈：首页由主视觉自己播放，其他页用主题化的粒子 */}
-      {view !== 'today' && <SandBurstEffect triggerKey={sandBurstTick} motif={settings.motif} />}
+      {/* 点击完成一件事：从点击处喷出主题化小彩带（首页主视觉另有自己的反馈） */}
+      <CompletionConfetti tick={celebrateTick} motif={settings.motif} motion={settings.motion} />
 
       {toastNode}
     </MotionConfig>

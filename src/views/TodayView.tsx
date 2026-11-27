@@ -44,6 +44,7 @@ import { useTimerClock } from '../hooks/useTimerClock';
 import { useAppearance } from '../hooks/useAppearance';
 import { useHeroData } from '../hooks/useHeroData';
 import { CLOCK_ROUND, THEME_MOTION } from '../theme/motion';
+import { phaseName } from '../domain/phase';
 
 const DELIVERABLE_TONE: Record<DeliverableStatus, { bg: string; fg: string }> = {
   not_started: { bg: 'var(--badge-bg)', fg: 'var(--ink-muted)' },
@@ -56,9 +57,6 @@ const DELIVERABLE_TONE: Record<DeliverableStatus, { bg: string; fg: string }> = 
 /** 临近交付的时间窗口（天） */
 const NEAR_DAYS = 14;
 
-function stripStagePrefix(title: string): string {
-  return title.replace(/^阶段[一二三四五六七八九十\d]+[：:]\s*/, '');
-}
 
 /* ================================================================
  * 首页共享数据：意境态和推进态读取同一份，切换时数字不跳
@@ -310,7 +308,7 @@ function CalmHome({ m, onExpand }: { m: HomeModel; onExpand: () => void }) {
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-[var(--radius-dot)]" style={{ background: focusProject.color }} />
               {focusProject.title}
-              {focusMilestone ? ` · ${stripStagePrefix(focusMilestone.title)}` : ''}
+              {focusMilestone ? ` · ${phaseName(focusMilestone.title)}` : ''}
             </span>
           ) : (
             <span>{focusTask ? '未归属项目的任务' : '新建一个任务，或直接开始一轮自由专注'}</span>
@@ -441,11 +439,11 @@ function FocusBand({ m }: { m: HomeModel }) {
             <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: focusProject?.color ?? 'var(--accent)' }} />
             <span className="truncate">
               {focusProject ? focusProject.title : '当前专注'}
-              {focusMilestone ? ` / ${stripStagePrefix(focusMilestone.title)}` : ''}
+              {focusMilestone ? ` / ${phaseName(focusMilestone.title)}` : ''}
             </span>
           </button>
 
-          <div className="relative flex shrink-0 rounded-[var(--radius-md)] p-0.5 text-[11.5px]" style={{ background: 'var(--bg-window)' }}>
+          <div className="relative flex shrink-0 rounded-[var(--radius-md)] p-0.5 text-[11.5px]" style={{ background: 'var(--badge-bg)' }}>
             {(['pomodoro', 'stopwatch'] as FocusMode[]).map((mode) => {
               const on = clock.timer.mode === mode;
               return (
@@ -494,7 +492,7 @@ function FocusBand({ m }: { m: HomeModel }) {
                   type="button"
                   onClick={onDone}
                   className="flex h-8 items-center gap-1 rounded-[var(--radius-btn)] px-3 text-xs font-semibold hover:bg-[var(--bg-hover)]"
-                  style={{ background: 'var(--bg-window)', color: 'var(--ink-primary)' }}
+                  style={{ background: 'var(--badge-bg)', color: 'var(--ink-primary)' }}
                 >
                   <Check size={13} />
                   完成
@@ -732,11 +730,6 @@ function TrackCard({ m, item }: { m: HomeModel; item: ProjectHealthItem }) {
             <span className="h-2 w-2 shrink-0 rounded-[var(--radius-dot)]" style={{ background: p.color }} />
             <span className="truncate">{p.title}</span>
           </button>
-          {p.stakeholder && (
-            <span className="ml-2 text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
-              · {p.stakeholder}
-            </span>
-          )}
         </div>
         <div className="flex shrink-0 items-center gap-1.5">
           <DaysChip item={item} />
@@ -765,7 +758,7 @@ function TrackCard({ m, item }: { m: HomeModel; item: ProjectHealthItem }) {
                     background: ms.done ? 'var(--ink-muted)' : cur ? 'var(--accent)' : 'var(--hairline-strong)',
                   }}
                 />
-                <span className="block truncate">{stripStagePrefix(ms.title)}</span>
+                <span className="block truncate">{phaseName(ms.title)}</span>
               </button>
             );
           })}
@@ -909,7 +902,7 @@ function TrackRow({ m, item, onExpand }: { m: HomeModel; item: ProjectHealthItem
         {currentMs && (
           <span className="text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
             {' '}
-            · {stripStagePrefix(currentMs.title)}
+            · {phaseName(currentMs.title)}
           </span>
         )}
       </span>
@@ -925,7 +918,101 @@ function TrackRow({ m, item, onExpand }: { m: HomeModel; item: ProjectHealthItem
   );
 }
 
-/* ---------------- 右栏：临近交付（L2）+ 随手记 / 今日完成（L3） ---------------- */
+/* ---------------- 今天要做：逾期 + 今天截止 + 排在今天的任务（「每日待办」就是这张表，不是另一种东西） ---------------- */
+function TodayTodo({ m }: { m: HomeModel }) {
+  const tasks = useSandglassStore((s) => s.tasks);
+  const projects = useSandglassStore((s) => s.projects);
+  const toggleTaskDone = useSandglassStore((s) => s.toggleTaskDone);
+  const openTaskDialog = useSandglassStore((s) => s.openTaskDialog);
+  const tm = m.motion;
+  const today = todayIso();
+  const projectById = useMemo(() => new Map(projects.map((p) => [p.id, p])), [projects]);
+  const list = useMemo(() => {
+    const rows = tasks
+      .filter((t) => !t.done && ((t.dueDate && t.dueDate <= today) || t.scheduledDate === today))
+      .map((t) => {
+        const overdue = !!t.dueDate && t.dueDate < today;
+        const rank = overdue ? 0 : t.scheduledDate === today ? 1 : 2;
+        return { t, overdue, rank };
+      });
+    rows.sort(
+      (a, b) =>
+        a.rank - b.rank ||
+        (a.t.scheduledStart ?? '99:99').localeCompare(b.t.scheduledStart ?? '99:99') ||
+        (a.t.dueDate ?? '').localeCompare(b.t.dueDate ?? ''),
+    );
+    return rows;
+  }, [tasks, today]);
+  const [expanded, setExpanded] = useState(false);
+  const shown = expanded ? list : list.slice(0, 5);
+
+  return (
+    <div className="mb-6">
+      <div className="mb-1 flex items-baseline justify-between">
+        <motion.h2 variants={tm.item} className="sg-section-title flex items-baseline gap-1.5">
+          今天要做
+          <span className="font-mono-num text-[14px]" style={{ color: 'var(--ink-muted)' }}>
+            {list.length}
+          </span>
+        </motion.h2>
+        <motion.span variants={tm.item} className="text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+          逾期 · 今天截止 · 排在今天
+        </motion.span>
+      </div>
+      <motion.div variants={tm.item}>
+        {list.length === 0 ? (
+          <p className="py-3 text-xs" style={{ color: 'var(--ink-muted)' }}>
+            今天没有到期或排期的任务。给任务设「截止」或「排期」日期，它就会出现在这里。
+          </p>
+        ) : (
+          shown.map(({ t, overdue }) => {
+            const proj = t.projectId ? projectById.get(t.projectId) : undefined;
+            const meta = overdue
+              ? `逾期 ${-daysFromToday(t.dueDate!, today)} 天`
+              : t.scheduledDate === today && t.scheduledStart
+                ? `${t.scheduledStart}${t.scheduledEnd ? `–${t.scheduledEnd}` : ''}`
+                : t.dueDate === today
+                  ? '今天截止'
+                  : '今天';
+            return (
+              <div key={t.id} className="sg-row flex items-center gap-2.5 py-2">
+                <button
+                  type="button"
+                  onClick={() => void toggleTaskDone(t.id)}
+                  aria-label={`完成任务：${t.title}`}
+                  className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[var(--radius-sm)] border-[1.5px] transition-colors hover:bg-[var(--accent-soft)]"
+                  style={{ borderColor: overdue ? 'var(--danger)' : 'var(--hairline-strong)' }}
+                />
+                <button type="button" onClick={() => openTaskDialog({ taskId: t.id })} className="min-w-0 flex-1 text-left">
+                  <span className="block truncate text-[12.5px] hover:text-[var(--accent-ink)]">{t.title}</span>
+                  {proj && (
+                    <span className="flex min-w-0 items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]" style={{ background: proj.color }} />
+                      <span className="truncate">{proj.title}</span>
+                    </span>
+                  )}
+                </button>
+                <span
+                  className="font-mono-num shrink-0 text-[11px]"
+                  style={{ color: overdue ? 'var(--danger)' : 'var(--ink-muted)' }}
+                >
+                  {meta}
+                </span>
+              </div>
+            );
+          })
+        )}
+        {list.length > 5 && (
+          <button type="button" onClick={() => setExpanded((v) => !v)} className="sg-link mt-1.5">
+            {expanded ? '收起' : `还有 ${list.length - 5} 项 →`}
+          </button>
+        )}
+      </motion.div>
+    </div>
+  );
+}
+
+/* ---------------- 右栏：今天要做 + 临近交付（L2）+ 计划外产出 / 今日完成（L3） ---------------- */
 function SideColumn({ m }: { m: HomeModel }) {
   const { motion: tm, deliverables, copy, todayStats, focusProject } = m;
   const openProject = useSandglassStore((s) => s.openProject);
@@ -939,6 +1026,7 @@ function SideColumn({ m }: { m: HomeModel }) {
 
   return (
     <section className="min-w-0">
+      <TodayTodo m={m} />
       <div className="mb-1 flex items-baseline justify-between">
         <h2 className="sg-section-title flex items-baseline gap-1.5">
           <motion.span variants={tm.item}>{copy.statDeliverables}</motion.span>
@@ -989,8 +1077,16 @@ function SideColumn({ m }: { m: HomeModel }) {
                   className="min-w-0 flex-1 text-left"
                 >
                   <span className="block truncate text-[12.5px] hover:text-[var(--accent-ink)]">{d.title}</span>
-                  <span className="block truncate text-[11px]" style={{ color: 'var(--ink-muted)' }}>
-                    {project.stakeholder || project.title}
+                  {/* 副行永远是「项目 › 阶段」，不再用服务对象顶替项目名 */}
+                  <span className="flex min-w-0 items-center gap-1 text-[11px]" style={{ color: 'var(--ink-muted)' }}>
+                    <span className="h-1.5 w-1.5 shrink-0 rounded-[var(--radius-dot)]" style={{ background: project.color }} />
+                    <span className="truncate">
+                      {project.title}
+                      {(() => {
+                        const i = project.milestones.findIndex((m) => m.id === d.milestoneId);
+                        return i >= 0 ? ` › 阶段${i + 1}` : '';
+                      })()}
+                    </span>
                   </span>
                 </button>
                 {d.localPath && (
@@ -1084,10 +1180,7 @@ function SideColumn({ m }: { m: HomeModel }) {
       <div className="mt-5 flex items-center justify-between text-[11.5px]" style={{ color: 'var(--ink-muted)' }}>
         <motion.span variants={tm.item} className="flex gap-3">
           <button type="button" onClick={() => setView('telemetry')} className="sg-link">
-            本周复盘 →
-          </button>
-          <button type="button" onClick={() => setView('calendar')} className="sg-link">
-            阶段档案 →
+            复盘与档案 →
           </button>
         </motion.span>
         <span className="flex items-baseline gap-1">

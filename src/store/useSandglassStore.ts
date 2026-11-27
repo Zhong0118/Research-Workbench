@@ -72,6 +72,8 @@ interface SandglassStore {
   };
   toast: string | null;
   sandBurstTick: number;
+  /** 只在「点击完成一件事」时 +1：驱动完成彩带（专注到点自动结束不算） */
+  celebrateTick: number;
   confirmDialog: ConfirmOptions | null;
 
   // 计时器镜像（唯一事实源在 Rust / timerService）
@@ -148,6 +150,8 @@ interface SandglassStore {
     template?: 'paper' | 'dev' | 'study' | 'general';
   }) => Promise<Project>;
   updateProject: (id: string, patch: Partial<Project>) => Promise<void>;
+  /** 拖拽排序：把 activeId 移到 overId 的位置（项目标签、甘特图、首页轨道共用这一顺序） */
+  moveProject: (activeId: string, overId: string) => Promise<void>;
   deleteProject: (id: string) => Promise<boolean>;
   addMilestone: (
     projectId: string,
@@ -351,6 +355,7 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
   },
   toast: null,
   sandBurstTick: 0,
+  celebrateTick: 0,
   confirmDialog: null,
 
   timer: IDLE_TIMER,
@@ -568,16 +573,18 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
       tasks: [task, ...s.tasks],
       focusSessions: [session, ...s.focusSessions],
       sandBurstTick: s.sandBurstTick + 1,
+      celebrateTick: s.celebrateTick + 1,
     }));
     await get().persist();
-    get().showToast('已记录临时产出并计入今日统计');
+    get().showToast('已记录计划外产出并计入今日统计');
   },
 
   toggleTaskDone: async (id) => {
     const target = get().tasks.find((t) => t.id === id);
     if (!target) return;
     const { tasks, newlyDone } = applyTaskPatch(get().tasks, id, { done: !target.done });
-    set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick }));
+    set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick,
+      celebrateTick: newlyDone ? s.celebrateTick + 1 : s.celebrateTick }));
     await get().persist();
     if (newlyDone) get().showToast('已完成，已记录到项目与今日统计');
   },
@@ -586,7 +593,8 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
     const target = get().tasks.find((t) => t.id === id);
     if (!target || target.boardStatus === boardStatus) return;
     const { tasks, newlyDone } = applyTaskPatch(get().tasks, id, { boardStatus });
-    set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick }));
+    set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick,
+      celebrateTick: newlyDone ? s.celebrateTick + 1 : s.celebrateTick }));
     await get().persist();
   },
 
@@ -624,7 +632,8 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
 
   updateTask: async (id, patch) => {
     const { tasks, newlyDone } = applyTaskPatch(get().tasks, id, patch);
-    set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick }));
+    set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick,
+      celebrateTick: newlyDone ? s.celebrateTick + 1 : s.celebrateTick }));
     await get().persist();
   },
 
@@ -761,6 +770,17 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
     set((s) => ({
       projects: s.projects.map((p) => (p.id === id ? { ...p, ...patch, updatedAt: Date.now() } : p)),
     }));
+    await get().persist();
+  },
+
+  moveProject: async (activeId, overId) => {
+    const list = [...get().projects];
+    const from = list.findIndex((p) => p.id === activeId);
+    const to = list.findIndex((p) => p.id === overId);
+    if (from < 0 || to < 0 || from === to) return;
+    const [moved] = list.splice(from, 1);
+    list.splice(to, 0, moved);
+    set({ projects: list });
     await get().persist();
   },
 
@@ -1073,7 +1093,8 @@ export const useSandglassStore = create<SandglassStore>((set, get) => ({
       const target = get().tasks.find((t) => t.id === taskId);
       if (target && !target.done) {
         const { tasks, newlyDone } = applyTaskPatch(get().tasks, taskId, { done: true });
-        set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick }));
+        set((s) => ({ tasks, sandBurstTick: newlyDone ? s.sandBurstTick + 1 : s.sandBurstTick,
+      celebrateTick: newlyDone ? s.celebrateTick + 1 : s.celebrateTick }));
         await get().persist();
         get().showToast(recorded ? `任务已完成，本轮 ${Math.round((done?.elapsedSeconds ?? 0) / 60)} 分钟已计入` : '任务已完成');
       }

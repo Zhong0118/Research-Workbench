@@ -106,6 +106,38 @@ button {
   }
 }
 
+/*
+ * 可填写字段：统一「这里能填」的外观——自己的底色 + 明确描边 + 聚焦环。
+ * 标题类裸输入（bg-transparent）、状态胶囊下拉（appearance-none）与显式 .sg-bare 不受影响。
+ * 背景与描边用 !important 覆盖组件里遗留的行内 background。
+ */
+:is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden']),
+    textarea,
+    select:not(.appearance-none)
+  ):not(.bg-transparent, .sg-bare, .hidden) {
+  background-color: var(--bg-field) !important;
+  border: 1px solid var(--field-border) !important;
+  color: var(--ink-primary);
+  transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+:is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden']),
+    textarea,
+    select:not(.appearance-none)
+  ):not(.bg-transparent, .sg-bare, .hidden):hover {
+  border-color: var(--field-border-hover) !important;
+}
+:is(
+    input:not([type='checkbox'], [type='radio'], [type='range'], [type='color'], [type='file'], [type='hidden']),
+    textarea,
+    select:not(.appearance-none)
+  ):not(.bg-transparent, .sg-bare, .hidden):focus {
+  outline: none;
+  border-color: var(--accent) !important;
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
 /* Crisp narrow scrollbars */
 ::-webkit-scrollbar {
   width: 6px;
@@ -208,7 +240,7 @@ button {
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
 }
-html[data-motif='meridian'] .sg-l1 {
+[data-motif='meridian'] .sg-l1 {
   background: color-mix(in srgb, var(--bg-surface) 70%, transparent);
 }
 .sg-l2 {
